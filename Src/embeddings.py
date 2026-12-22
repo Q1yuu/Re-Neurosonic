@@ -64,3 +64,5 @@ class SinusoidalPositionalEncoding(nn.Module):
         return tokens + position_encoding.to(
             dtype=tokens.dtype
         )
+
+    

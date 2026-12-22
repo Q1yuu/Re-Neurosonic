@@ -35,3 +35,53 @@
 ### Limitations
 
 The exact encoder architecture, patch sizes, positional encoding strategy, and modality initialization used by the authors are not fully specified. The current implementation represents an independently designed realization of Equations 4–6 rather than a confirmed exact match to the authors' implementation.
+
+
+
+## Global Multi-head Self-Attention and Q/K RMSNorm
+
+**Paper reference:** NeuroSonic, Section 2.2, Equations 9–10; Section 3.2.
+
+### Paper-specified components
+
+- Global self-attention over the joint EEG–audio token sequence.
+- Hidden dimension: 1024.
+- Number of attention heads: 16.
+- Per-head RMS normalization of queries and keys.
+- Scaled dot-product attention.
+- Multi-head output concatenation and projection.
+- Selective attention and projection dropout in middle Transformer blocks.
+
+### Mathematically derived specifications
+
+- Head dimension: 1024 / 16 = 64.
+- Attention score shape: (B, H, N, N).
+- Attention scaling factor: 1 / sqrt(64) = 0.125.
+- Input and output shape: (B, N, 1024).
+
+### Implementation assumptions
+
+| Component | Implementation choice |
+|---|---|
+| Q/K/V projections | Three independent affine projections |
+| Projection bias | Enabled |
+| RMSNorm epsilon | 1e-6 |
+| RMSNorm affine scale | Learnable |
+| RMSNorm parameters | Separate Q/K scales shared across heads |
+| Attention masking | No causal mask; global bidirectional attention |
+| Attention computation | Explicit scaled dot-product attention |
+| Default dropout | 0.0, configured later at block level |
+
+### Validation
+
+- Input and output shape verification.
+- Attention matrix shape verification.
+- RMS normalization verification.
+- Softmax row-sum verification.
+- Cross-modal computational dependency test.
+- Parameter count verification.
+- Gradient flow verification.
+
+### Limitations
+
+The paper does not fully specify projection biases, RMSNorm epsilon, affine parameter sharing, or dropout probabilities. These choices are configurable implementation assumptions. Attention visualization and cross-modal dependency tests on randomly initialized models do not establish learned neural-acoustic alignment.
