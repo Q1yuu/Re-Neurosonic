@@ -88,3 +88,23 @@ def heun_solver(model, x0, num_steps=100):
         x = x + dt * (v1 + v2) / 2
 
     return x
+
+@torch.no_grad()
+def conditional_heun_solver(
+    model,
+    x0,
+    condition,
+    num_steps=100
+):
+    """
+    Generate samples conditioned on external information.
+    """
+
+    def velocity_fn(x, t):
+        return model(x, t, condition)
+
+    return heun_solver(
+        velocity_fn,
+        x0,
+        num_steps=num_steps
+    )
