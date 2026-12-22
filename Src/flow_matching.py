@@ -1,14 +1,10 @@
 import torch
 
-# 生成与目标音频具有相同 shape 的 Gaussian noise
 def sample_noise(x1):
     return torch.randn_like(x1)
 
-
-# 为 batch 中每个 sample 生成独立的 flow time
 def sample_time(batch_size):
     return torch.rand(batch_size)
-
 
 def interpolate(x0, x1, t):
     """
@@ -31,4 +27,30 @@ def interpolate(x0, x1, t):
 def target_velocity(x0, x1):
 
     return x1 - x0
+
+
+def flow_matching_loss(v_pred, v_target):
+    """
+    Compute the mean squared velocity prediction error.
+    """
+    error = v_pred - v_target
+    squared_error = torch.square(error)
+    sample_loss = squared_error.mean(dim=(1, 2))
+
+    return sample_loss.mean()
+
+
+def l1_velocity_loss(v_pred, v_target):
+    """
+    Compute the batch-averaged L1 velocity error.
+
+    Inputs: (B, C, T)
+    Output: Scalar tensor
+    """
+    error = v_pred - v_target
+    absolute_error = torch.abs(error)
+    sample_loss = absolute_error.sum(dim=(1, 2))
+
+    return sample_loss.mean()
+
 

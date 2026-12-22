@@ -8,4 +8,4 @@
 # v{target} - Target velocity
 # v{predict} - Predicted velocity
 # L - Loss
-# Batch size - 
+# Batch size - number of EEG-Audio pair samples
