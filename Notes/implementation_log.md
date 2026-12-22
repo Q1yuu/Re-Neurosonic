@@ -237,3 +237,49 @@ The debug model is intended for functional validation only. The paper-scale arch
 The paper does not specify the training-time cutoff, exact loss reduction convention, mixed-precision strategy, or endpoint handling at t = 1. These choices are explicit reproduction assumptions and should be revisited if additional methodological information becomes available.
 
 The endpoint-corrected solver is not strictly identical to 100 unmodified Heun steps. The fixed-batch training experiment validates optimization behavior but does not establish meaningful EEG-to-speech reconstruction performance.
+
+## Formal Training Infrastructure
+
+**Paper reference:** NeuroSonic, Section 3.2 — Implementation Details.
+
+### Paper-specified components
+
+- AdamW optimizer.
+- Cosine learning-rate scheduling.
+- Exponential moving average tracking.
+- 400 training epochs.
+- Batch size of 32.
+- Velocity-based L1 training objective.
+
+### Implementation assumptions
+
+| Component | Implementation choice |
+|---|---|
+| Initial learning rate | 1e-4 |
+| Minimum learning rate | 1e-6 |
+| AdamW weight decay | 1e-2 |
+| EMA decay | 0.999 |
+| EMA update frequency | Every optimizer update |
+| Scheduler granularity | Once per epoch |
+| Validation objective | L1 velocity loss |
+| Validation model | EMA model |
+| Validation corruption | Fixed reproducible noise and flow times |
+| Best checkpoint | Lowest validation velocity loss |
+| Periodic checkpoints | Every 10 epochs |
+| Training precision | FP32 for initial functional validation |
+
+### Validation
+
+- EMA numerical correctness.
+- DataLoader interface compatibility.
+- Complete epoch-based training.
+- Cosine learning-rate scheduling.
+- Training and validation history.
+- Checkpoint serialization and restoration.
+- Inference using restored EMA parameters.
+
+### Limitations
+
+The paper does not disclose exact learning rates, weight decay, EMA decay, scheduler update frequency, or checkpoint selection criteria. The current values are provisional reproduction assumptions.
+
+The initial training pipeline is validated using synthetic tensors. Real-data training, mixed-precision optimization, GPU memory profiling, and complete interrupted-run reproducibility remain to be validated.
