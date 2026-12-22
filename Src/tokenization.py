@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-
+from .embeddings import SinusoidalPositionalEncoding
 
 def patchify_audio(audio, patch_size):
     """
@@ -61,3 +61,113 @@ def patchify_eeg(eeg, patch_size):
     patches = patches.flatten(start_dim=2)
 
     return patches
+
+class MultimodalTokenizer(nn.Module):
+    """
+    NeuroSonic multimodal tokenization.
+
+    Paper reference:
+        Section 2.2, Equations 4-6.
+
+    Inputs:
+        eeg:   (B, C, T1)
+        audio: (B, T2)
+
+    Output:
+        Joint tokens: (B, N_E + N_A, D)
+    """
+
+    def __init__(
+        self,
+        eeg_channels,
+        eeg_patch_size,
+        audio_patch_size,
+        hidden_dim=1024,
+        max_eeg_tokens=4096,
+        max_audio_tokens=4096
+    ):
+        super().__init__()
+
+        self.eeg_channels = eeg_channels
+        self.eeg_patch_size = eeg_patch_size
+        self.audio_patch_size = audio_patch_size
+        self.hidden_dim = hidden_dim
+
+        # Equation 4: modality-specific projection
+        self.eeg_encoder = nn.Linear(
+            eeg_channels * eeg_patch_size,
+            hidden_dim
+        )
+
+        self.audio_encoder = nn.Linear(
+            audio_patch_size,
+            hidden_dim
+        )
+
+        # Equation 5: learnable modality embeddings
+        self.eeg_modality = nn.Parameter(
+            torch.zeros(1, 1, hidden_dim)
+        )
+
+        self.audio_modality = nn.Parameter(
+            torch.zeros(1, 1, hidden_dim)
+        )
+
+        # Equation 5: positional encoding
+        self.eeg_position = SinusoidalPositionalEncoding(
+            hidden_dim,
+            max_len=max_eeg_tokens
+        )
+
+        self.audio_position = SinusoidalPositionalEncoding(
+            hidden_dim,
+            max_len=max_audio_tokens
+        )
+
+    def forward(self, eeg, audio):
+
+        # Validate input
+        if eeg.ndim != 3 or audio.ndim != 2:
+            raise ValueError(
+                "Expected EEG (B, C, T1) and audio (B, T2)"
+            )
+
+        if eeg.shape[0] != audio.shape[0]:
+            raise ValueError("Batch sizes must match")
+
+        if eeg.shape[1] != self.eeg_channels:
+            raise ValueError("Unexpected EEG channel count")
+
+        # Step 1: Patchification
+        eeg_patches = patchify_eeg(
+            eeg,
+            self.eeg_patch_size
+        )
+
+        audio_patches = patchify_audio(
+            audio,
+            self.audio_patch_size
+        )
+
+        # Step 2: Equation 4
+        eeg_tokens = self.eeg_encoder(eeg_patches)
+
+        audio_tokens = self.audio_encoder(audio_patches)
+
+        # Step 3: Equation 5 - modality identity
+        eeg_tokens = eeg_tokens + self.eeg_modality
+
+        audio_tokens = audio_tokens + self.audio_modality
+
+        # Step 4: Equation 5 - position information
+        eeg_tokens = self.eeg_position(eeg_tokens)
+
+        audio_tokens = self.audio_position(audio_tokens)
+
+        # Step 5: Equation 6 - joint sequence
+        joint_tokens = torch.cat(
+            (eeg_tokens, audio_tokens),
+            dim=1
+        )
+
+        return joint_tokens
