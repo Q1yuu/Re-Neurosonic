@@ -65,4 +65,76 @@ class SinusoidalPositionalEncoding(nn.Module):
             dtype=tokens.dtype
         )
 
-    
+class TimeEmbedding(nn.Module):
+    """
+    Sinusoidal flow-time embedding followed by an MLP.
+
+    Input:  (B,)
+    Output: (B, hidden_dim)
+    """
+
+    def __init__(
+        self,
+        hidden_dim=1024,
+        frequency_dim=256,
+        max_period=10000,
+        time_scale=1000.0
+    ):
+        super().__init__()
+
+        if frequency_dim <= 0 or frequency_dim % 2 != 0:
+            raise ValueError(
+                "frequency_dim must be positive and even"
+            )
+
+        self.frequency_dim = frequency_dim
+        self.time_scale = time_scale
+
+        half_dim = frequency_dim // 2
+
+        frequencies = torch.exp(
+            -math.log(max_period)
+            * torch.arange(
+                half_dim,
+                dtype=torch.float32
+            )
+            / half_dim
+        )
+
+        self.register_buffer(
+            "frequencies",
+            frequencies
+        )
+
+        self.mlp = nn.Sequential(
+            nn.Linear(frequency_dim, hidden_dim),
+            nn.SiLU(),
+            nn.Linear(hidden_dim, hidden_dim)
+        )
+
+    def forward(self, t):
+
+        if t.ndim != 1:
+            raise ValueError(
+                "Flow time must have shape (B,)"
+            )
+
+        angles = (
+            t.unsqueeze(-1)
+            * self.time_scale
+            * self.frequencies.unsqueeze(0)
+        )
+
+        embedding = torch.cat(
+            (
+                torch.cos(angles),
+                torch.sin(angles)
+            ),
+            dim=-1
+        )
+
+        embedding = embedding.to(
+            dtype=self.mlp[0].weight.dtype
+        )
+
+        return self.mlp(embedding)

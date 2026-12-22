@@ -18,3 +18,18 @@
 # v{predict} - Predicted velocity
 # L - Loss
 # Batch size - number of EEG-Audio pair samples
+
+
+# Neurosonic Architecture requirement
+Input: EEG(E) corrupted audio(Zt) flow time(t)
+Tokenization: Non-overlapping patches
+Embedding: Shared latent space
+Transformer depth: 16
+Hidden dimension: 1024
+Attention heads: 16
+MLP expansion: 4
+Normalization: AdaLN Q/K RMSNorm
+Residual connections: Gated
+Dropout: Middle blocks only
+Model output: Predicted clean acoustic state(X{pred})
+

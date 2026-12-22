@@ -147,3 +147,205 @@ class MultiHeadSelfAttention(nn.Module):
             return out, attention
 
         return out
+
+class GatedMLP(nn.Module):
+    """
+    SwiGLU-style gated feed-forward network.
+
+    Input:  (B, N, D)
+    Output: (B, N, D)
+    """
+
+    def __init__(
+        self,
+        hidden_dim=1024,
+        expansion_ratio=4,
+        dropout=0.0
+    ):
+        super().__init__()
+
+        intermediate_dim = int(
+            hidden_dim * expansion_ratio
+        )
+
+        self.gate_proj = nn.Linear(
+            hidden_dim,
+            intermediate_dim
+        )
+
+        self.value_proj = nn.Linear(
+            hidden_dim,
+            intermediate_dim
+        )
+
+        self.out_proj = nn.Linear(
+            intermediate_dim,
+            hidden_dim
+        )
+
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+
+        gate = F.silu(self.gate_proj(x))
+
+        value = self.value_proj(x)
+
+        hidden = gate * value
+
+        hidden = self.dropout(hidden)
+
+        output = self.out_proj(hidden)
+
+        return output
+
+def modulate(x, scale, shift):
+    """
+    Apply time-dependent feature modulation.
+
+    x:     (B, N, D)
+    scale: (B, D)
+    shift: (B, D)
+    """
+
+    return (
+        x * scale.unsqueeze(1)
+        + shift.unsqueeze(1)
+    )
+
+class GatedTransformerBlock(nn.Module):
+    """
+    Time-conditioned pre-normalized Transformer block.
+
+    Paper reference:
+        NeuroSonic, Equations 7-10.
+
+    Inputs:
+        x:              (B, N, D)
+        time_embedding: (B, D)
+
+    Output:
+        x:              (B, N, D)
+    """
+
+    def __init__(
+        self,
+        hidden_dim=1024,
+        num_heads=16,
+        expansion_ratio=4,
+        attn_dropout=0.0,
+        proj_dropout=0.0,
+        mlp_dropout=0.0,
+        eps=1e-6
+    ):
+        super().__init__()
+
+        self.hidden_dim = hidden_dim
+
+        # Pre-normalization
+        self.norm1 = nn.LayerNorm(
+            hidden_dim,
+            elementwise_affine=False,
+            eps=eps
+        )
+
+        self.norm2 = nn.LayerNorm(
+            hidden_dim,
+            elementwise_affine=False,
+            eps=eps
+        )
+
+        # Equations 9-10
+        self.attention = MultiHeadSelfAttention(
+            hidden_dim=hidden_dim,
+            num_heads=num_heads,
+            attn_dropout=attn_dropout,
+            proj_dropout=proj_dropout,
+            eps=eps
+        )
+
+        # Gated feed-forward network
+        self.mlp = GatedMLP(
+            hidden_dim=hidden_dim,
+            expansion_ratio=expansion_ratio,
+            dropout=mlp_dropout
+        )
+
+        # Generate six modulation vectors
+        self.time_modulation = nn.Sequential(
+            nn.SiLU(),
+            nn.Linear(
+                hidden_dim,
+                6 * hidden_dim
+            )
+        )
+
+    def forward(self, x, time_embedding):
+
+        if x.ndim != 3:
+            raise ValueError(
+                "Expected tokens of shape (B, N, D)"
+            )
+
+        if x.shape[-1] != self.hidden_dim:
+            raise ValueError(
+                "Unexpected token dimension"
+            )
+
+        if time_embedding.shape != (
+            x.shape[0],
+            self.hidden_dim
+        ):
+            raise ValueError(
+                "Unexpected time embedding shape"
+            )
+
+        # Generate modulation parameters
+        modulation = self.time_modulation(
+            time_embedding
+        )
+
+        (
+            scale_msa,
+            shift_msa,
+            gate_msa,
+            scale_mlp,
+            shift_mlp,
+            gate_mlp
+        ) = modulation.chunk(6, dim=-1)
+
+        # Equation 7: AdaLN + attention
+        attention_input = modulate(
+            self.norm1(x),
+            scale_msa,
+            shift_msa
+        )
+
+        attention_output = self.attention(
+            attention_input
+        )
+
+        # Gated attention residual
+        x = (
+            x
+            + gate_msa.unsqueeze(1)
+            * attention_output
+        )
+
+        # Equation 8: AdaLN + gated MLP
+        mlp_input = modulate(
+            self.norm2(x),
+            scale_mlp,
+            shift_mlp
+        )
+
+        mlp_output = self.mlp(mlp_input)
+
+        # Gated MLP residual
+        x = (
+            x
+            + gate_mlp.unsqueeze(1)
+            * mlp_output
+        )
+
+        return x

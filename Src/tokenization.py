@@ -171,3 +171,24 @@ class MultimodalTokenizer(nn.Module):
         )
 
         return joint_tokens
+
+
+def unpatchify_audio(patches):
+    """
+    Reconstruct audio waveforms from non-overlapping patches.
+
+    Args:
+        patches: Tensor of shape (B, N_A, P_A).
+
+    Returns:
+        Waveform tensor of shape (B, T2).
+    """
+
+    if patches.ndim != 3:
+        raise ValueError(
+            "Expected patches of shape (B, N_A, P_A)"
+        )
+
+    batch_size = patches.shape[0]
+
+    return patches.reshape(batch_size, -1)
