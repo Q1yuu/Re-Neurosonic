@@ -3,26 +3,28 @@ import torch
 def sample_noise(x1):
     return torch.randn_like(x1)
 
-def sample_time(batch_size):
-    return torch.rand(batch_size)
-
-def interpolate(x0, x1, t):
+def sample_time(
+    batch_size,
+    device=None,
+    dtype=torch.float32,
+    time_eps=0.0
+):
     """
-    Construct an intermediate state along a linear flow path.
+    Sample flow times.
 
-    Parameters
-    x0 : torch.Tensor / Initial Gaussian noise of shape (B, C, T).
-    x1 : torch.Tensor / Target audio of shape (B, C, T).
-    t : torch.Tensor / Flow time of shape (B,).
-
-    Returns
-    torch.Tensor / Intermediate state of shape (B, C, T).
+    With time_eps > 0:
+        t ~ Uniform(0, 1 - time_eps)
     """
-    t = t.unsqueeze(-1).unsqueeze(-1)
 
-    xt = (1 - t) * x0 + t * x1
+    if not 0.0 <= time_eps < 1.0:
+        raise ValueError("Invalid time_eps")
 
-    return xt
+    return torch.rand(
+        batch_size,
+        device=device,
+        dtype=dtype
+    ) * (1.0 - time_eps)
+
 
 def target_velocity(x0, x1):
 
@@ -30,27 +32,69 @@ def target_velocity(x0, x1):
 
 
 def flow_matching_loss(v_pred, v_target):
-    """
-    Compute the mean squared velocity prediction error.
-    """
-    error = v_pred - v_target
-    squared_error = torch.square(error)
-    sample_loss = squared_error.mean(dim=(1, 2))
 
-    return sample_loss.mean()
+    if v_pred.shape != v_target.shape:
+        raise ValueError(
+            "Velocity shapes must match"
+        )
+
+    return (
+        (v_pred - v_target).square().mean()
+    )
 
 
 def l1_velocity_loss(v_pred, v_target):
     """
-    Compute the batch-averaged L1 velocity error.
-
-    Inputs: (B, C, T)
-    Output: Scalar tensor
+    Batch mean of per-sample L1 norms.
     """
-    error = v_pred - v_target
-    absolute_error = torch.abs(error)
-    sample_loss = absolute_error.sum(dim=(1, 2))
+
+    if v_pred.shape != v_target.shape:
+        raise ValueError(
+            "Velocity shapes must match"
+        )
+
+    error = (v_pred - v_target).abs()
+
+    sample_loss = error.flatten(
+        start_dim=1
+    ).sum(dim=1)
 
     return sample_loss.mean()
+
+def broadcast_time(t, reference):
+    """
+    Reshape flow time for broadcasting.
+
+    t:         (B,)
+    reference: (B, ...)
+    """
+
+    if reference.ndim < 2:
+        raise ValueError("Expected batched data")
+
+    if t.ndim != 1:
+        raise ValueError("Time must have shape (B,)")
+
+    if t.shape[0] != reference.shape[0]:
+        raise ValueError("Batch sizes must match")
+
+    return t.reshape(
+        t.shape[0],
+        *([1] * (reference.ndim - 1))
+    )
+
+def interpolate(x0, x1, t):
+    """
+    Linear flow-matching interpolation.
+    """
+
+    if x0.shape != x1.shape:
+        raise ValueError(
+            "Source and target shapes must match"
+        )
+
+    t = broadcast_time(t, x1)
+
+    return (1.0 - t) * x0 + t * x1
 
 
