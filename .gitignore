@@ -21,6 +21,9 @@ venv/
 # Datasets
 data/
 Data/
+checkpoints/
+*.pt
+*.pth
 
 # Model checkpoints
 checkpoints/
@@ -32,3 +35,15 @@ checkpoints/
 outputs/
 logs/
 runs/
+
+datasets/
+checkpoints/
+outputs/
+*.tar
+*.pt
+*.pth
+
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/
