@@ -1,59 +1,83 @@
-# Python cache
-__pycache__/
-*.pyc
-*.pyo
 
+# ========================================
+# Python
+# ========================================
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ========================================
+# Virtual environments
+# ========================================
+.venv/
+venv/
+env/
+
+# ========================================
 # IDE settings
+# ========================================
 .vscode/
 .idea/
 
-# Jupyter Notebook checkpoints
+# ========================================
+# Jupyter Notebook
+# ========================================
 .ipynb_checkpoints/
 
-# Virtual environments
-.venv/
-venv/
-.env
-
-# macOS system files
+# ========================================
+# Operating system files
+# ========================================
 .DS_Store
+Thumbs.db
 
+# ========================================
+# Credentials and secrets
+# ========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ========================================
 # Datasets
+# ========================================
 data/
 Data/
-checkpoints/
-*.pt
-*.pth
+datasets/
+*.tar
+*.tar.gz
+*.tgz
 
-# Model checkpoints
+# ========================================
+# Model weights and checkpoints
+# ========================================
 checkpoints/
 *.pt
 *.pth
 *.ckpt
+*.safetensors
 
-# Training outputs
+# ========================================
+# Training and evaluation outputs
+# ========================================
 outputs/
 logs/
 runs/
+wandb/
+*.log
 
-datasets/
-checkpoints/
-outputs/
-*.tar
-*.pt
-*.pth
+# ========================================
+# Temporary files and archives
+# ========================================
+*.zip
+*.tmp
+*.temp
 
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
-.vscode/
-
-datasets/
-checkpoints/
-outputs/
-
-*.pt
-*.pth
-
-__pycache__/
-.ipynb_checkpoints/
+# ========================================
+# Local package caches
+# ========================================
+.cache/
+pip-wheel-metadata/

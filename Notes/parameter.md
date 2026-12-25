@@ -33,3 +33,38 @@ Residual connections: Gated
 Dropout: Middle blocks only
 Model output: Predicted clean acoustic state(X{pred})
 
+objectives.py
+Equation 3、11、velocity conversion、loss reduction
+
+inference.py
+Heun integration、endpoint handling
+
+ode_solver.py
+Numerical integration
+
+tokenization.py
+Patch ordering、projection、unpatchify
+
+embeddings.py
+Time、position、modality embeddings
+
+transformer.py
+AdaLN、RMSNorm、SDPA、gated MLP
+
+neurosonic.py
+Complete architecture
+
+dataset.py
+EEG selection、audio pairing
+
+preprocessing.py
+Normalization、signal processing
+
+config.py
+All hyperparameters
+
+train.py
+Optimization、EMA、scheduling
+
+checkpoint.py
+Training state restoration
