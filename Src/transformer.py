@@ -93,6 +93,7 @@ class MultiHeadSelfAttention(nn.Module):
 
         return x.reshape(B, N, self.hidden_dim)
 
+    
     def forward(self, x, return_attention=False):
 
         if x.ndim != 3:
@@ -119,27 +120,47 @@ class MultiHeadSelfAttention(nn.Module):
         q = self.q_norm(q)
         k = self.k_norm(k)
 
-        # 4. Equation 9: scaled dot-product
-        scores = (
-            q @ k.transpose(-2, -1)
-        ) * self.scale
+        # 4. Ensure compatible dtypes for mixed precision
+        q = q.to(v.dtype)
+        k = k.to(v.dtype)
 
-        # 5. Softmax over key positions
-        attention = torch.softmax(
-            scores,
-            dim=-1
-        )
+        # 5. Attention computation
+        if return_attention:
 
-        # 6. Attention dropout
-        weights = self.attn_dropout(attention)
+            # Explicit attention for inspection
+            scores = (
+                q @ k.transpose(-2, -1)
+            ) * self.scale
 
-        # 7. Weighted aggregation of values
-        out = weights @ v
+            attention = torch.softmax(
+                scores,
+                dim=-1
+            )
 
-        # 8. Merge attention heads
+            weights = self.attn_dropout(attention)
+
+            out = weights @ v
+
+        else:
+
+            # Optimized attention for training/inference
+            out = F.scaled_dot_product_attention(
+                q,
+                k,
+                v,
+                dropout_p=(
+                    self.attn_dropout.p
+                    if self.training
+                    else 0.0
+                ),
+                is_causal=False,
+                scale=self.scale
+            )
+
+        # 6. Merge attention heads
         out = self.merge_heads(out)
 
-        # 9. Output projection
+        # 7. Output projection
         out = self.out_proj(out)
         out = self.proj_dropout(out)
 
@@ -147,6 +168,7 @@ class MultiHeadSelfAttention(nn.Module):
             return out, attention
 
         return out
+
 
 class GatedMLP(nn.Module):
     """
