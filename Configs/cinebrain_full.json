@@ -1,0 +1,70 @@
+{
+    "experiment_name": "cinebrain_full",
+    "output_root": "outputs",
+    "model": {
+        "eeg_channels": 64,
+        "eeg_patch_size": 40,
+        "audio_patch_size": 640,
+        "hidden_dim": 1024,
+        "num_heads": 16,
+        "num_blocks": 16,
+        "expansion_ratio": 4,
+        "frequency_dim": 256,
+        "max_eeg_tokens": 100,
+        "max_audio_tokens": 100,
+        "attn_dropout": 0.1,
+        "proj_dropout": 0.1,
+        "mlp_dropout": 0.1,
+        "dropout_start": 4,
+        "dropout_end": 12
+    },
+    "training": {
+        "epochs": 400,
+        "batch_size": 32,
+        "micro_batch_size": 8,
+        "learning_rate": 0.0001,
+        "weight_decay": 0.01,
+        "min_learning_rate": 1e-06,
+        "precision": "bf16",
+        "optimizer_foreach": false,
+        "max_grad_norm": null,
+        "ema_decay": 0.999,
+        "time_eps": 0.001,
+        "seed": 42,
+        "num_workers": 0,
+        "checkpoint_dir": "outputs/cinebrain_full/checkpoints",
+        "checkpoint_interval": 10,
+        "keep_last_n": 2,
+        "log_interval": 100
+    },
+    "dataset": {
+        "dataset_name": "cinebrain",
+        "repo_id": "Y-Research-Group/NeuroSonic",
+        "data_root": "datasets/cinebrain",
+        "revision": "ba1498dab4e4c3e18d10b7ee6e957f4dcdfc4e6a",
+        "eeg_channels": 64,
+        "eeg_sampling_rate": 1000,
+        "audio_sampling_rate": 16000,
+        "duration_seconds": 4,
+        "train_subjects": [
+            1,
+            2,
+            3,
+            4
+        ],
+        "val_subjects": [
+            5
+        ],
+        "test_subjects": [
+            6
+        ],
+        "normalization": "channelwise"
+    },
+    "inference": {
+        "num_steps": 100,
+        "solver": "heun",
+        "time_eps": 0.001,
+        "batch_size": 1,
+        "seed": 42
+    }
+}
