@@ -228,10 +228,13 @@ class ExperimentConfig:
     @property
     def output_dir(self):
 
+        project_root = Path(__file__).resolve().parent.parent
+
         return (
-            Path(self.output_root)
+            project_root
+            / self.output_root
             / self.experiment_name
-        )
+        ).resolve()
 
     def validate(self):
 
