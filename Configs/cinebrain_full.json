@@ -21,7 +21,7 @@
     "training": {
         "epochs": 400,
         "batch_size": 32,
-        "micro_batch_size": 8,
+        "micro_batch_size": 32,
         "learning_rate": 0.0001,
         "weight_decay": 0.01,
         "min_learning_rate": 1e-06,
@@ -31,7 +31,7 @@
         "ema_decay": 0.999,
         "time_eps": 0.001,
         "seed": 42,
-        "num_workers": 0,
+        "num_workers": 8,
         "checkpoint_dir": "outputs/cinebrain_full/checkpoints",
         "checkpoint_interval": 10,
         "keep_last_n": 2,

@@ -1,0 +1,83 @@
+{
+  "training_epoch": 400,
+  "evaluation": {
+    "checkpoint": "/workspace/Re-Neurosonic/outputs/cinebrain_v5/checkpoints/best_generation.pt",
+    "epoch": 1,
+    "subjects": [
+      6
+    ],
+    "selection": "128 validation clips: minimum max(SC/.672,LSD/14.952)",
+    "validation_metrics": {
+      "lsd": 17.541826099157333,
+      "sc": 0.9887604992836714,
+      "mae": 0.008710388797680935,
+      "rms_ratio": 0.09733126231003553,
+      "inference_seconds": 0.6827967293847905
+    },
+    "guidance": 1.0,
+    "samples": 5400
+  },
+  "phase_exit_codes": {
+    "generate": 0,
+    "fad": 0,
+    "dnsmos": 0
+  },
+  "metrics": {
+    "lsd": 17.47206431000321,
+    "sc": 0.9884570219340147,
+    "mae": 0.009494532808301436,
+    "rms_ratio": 0.08403197723130384,
+    "inference_seconds": 0.6872819413665975,
+    "fad": 46.409020588893846,
+    "p808": 2.075399750313431,
+    "sig": 2.4017221131688498,
+    "bak": 3.370541989876078,
+    "ovrl": 1.8758253025301188
+  },
+  "comparison": {
+    "lsd": {
+      "value": 17.47206431000321,
+      "paper": 14.24,
+      "direction": "lower",
+      "acceptance_limit": 14.952000000000002,
+      "meets_directional_5pct_limit": false
+    },
+    "sc": {
+      "value": 0.9884570219340147,
+      "paper": 0.64,
+      "direction": "lower",
+      "acceptance_limit": 0.672,
+      "meets_directional_5pct_limit": false
+    },
+    "fad": {
+      "value": 46.409020588893846,
+      "paper": 39.06,
+      "direction": "lower",
+      "acceptance_limit": 41.013000000000005,
+      "meets_directional_5pct_limit": false
+    },
+    "sig": {
+      "value": 2.4017221131688498,
+      "paper": 1.95,
+      "direction": "higher",
+      "acceptance_limit": 1.8524999999999998,
+      "meets_directional_5pct_limit": true
+    },
+    "bak": {
+      "value": 3.370541989876078,
+      "paper": 1.64,
+      "direction": "higher",
+      "acceptance_limit": 1.5579999999999998,
+      "meets_directional_5pct_limit": true
+    },
+    "ovrl": {
+      "value": 1.8758253025301188,
+      "paper": 1.44,
+      "direction": "higher",
+      "acceptance_limit": 1.3679999999999999,
+      "meets_directional_5pct_limit": true
+    }
+  },
+  "all_numeric_limits_met": false,
+  "caveat": "V5 is an adapted method, not exact reproduction. Original split, metric settings, and repeat aggregation not fully verified. No test-set checkpoint selection."
+}
