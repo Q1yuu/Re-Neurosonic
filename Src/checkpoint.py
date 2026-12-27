@@ -104,3 +104,33 @@ def load_checkpoint(
         )
 
     return state
+
+def prune_periodic_checkpoints(
+    checkpoint_dir,
+    keep_last_n=2
+):
+
+    checkpoint_dir = Path(checkpoint_dir)
+
+    if keep_last_n < 0:
+        raise ValueError(
+            "keep_last_n cannot be negative"
+        )
+
+    checkpoints = sorted(
+        checkpoint_dir.glob("epoch_*.pt")
+    )
+
+    remove_count = max(
+        0,
+        len(checkpoints) - keep_last_n
+    )
+
+    for path in checkpoints[:remove_count]:
+
+        path.unlink()
+
+        print(
+            "Removed old checkpoint:",
+            path.name
+        )

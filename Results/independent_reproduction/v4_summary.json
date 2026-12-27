@@ -1,0 +1,75 @@
+{
+  "training_epoch": 400,
+  "evaluation": {
+    "checkpoint": "/workspace/Re-Neurosonic/outputs/cinebrain_v4/checkpoints/best_generation.pt",
+    "epoch": 5,
+    "subjects": [
+      6
+    ],
+    "selection": "lowest scheduled 16-sample validation SC",
+    "samples": 5400
+  },
+  "phase_exit_codes": {
+    "generate": 0,
+    "fad": 0,
+    "dnsmos": 0
+  },
+  "metrics": {
+    "lsd": 17.062693257155242,
+    "sc": 1.1077705283297432,
+    "mae": 0.012629712165022889,
+    "rms_ratio": 0.7600627343135852,
+    "inference_seconds": 0.7138870693874304,
+    "fad": 42.97189176577308,
+    "p808": 2.1361157619953155,
+    "sig": 1.2052188403552642,
+    "bak": 1.3466257389274043,
+    "ovrl": 1.121297561355229
+  },
+  "comparison": {
+    "lsd": {
+      "value": 17.062693257155242,
+      "paper": 14.24,
+      "direction": "lower",
+      "acceptance_limit": 14.952000000000002,
+      "meets_directional_5pct_limit": false
+    },
+    "sc": {
+      "value": 1.1077705283297432,
+      "paper": 0.64,
+      "direction": "lower",
+      "acceptance_limit": 0.672,
+      "meets_directional_5pct_limit": false
+    },
+    "fad": {
+      "value": 42.97189176577308,
+      "paper": 39.06,
+      "direction": "lower",
+      "acceptance_limit": 41.013000000000005,
+      "meets_directional_5pct_limit": false
+    },
+    "sig": {
+      "value": 1.2052188403552642,
+      "paper": 1.95,
+      "direction": "higher",
+      "acceptance_limit": 1.8524999999999998,
+      "meets_directional_5pct_limit": false
+    },
+    "bak": {
+      "value": 1.3466257389274043,
+      "paper": 1.64,
+      "direction": "higher",
+      "acceptance_limit": 1.5579999999999998,
+      "meets_directional_5pct_limit": false
+    },
+    "ovrl": {
+      "value": 1.121297561355229,
+      "paper": 1.44,
+      "direction": "higher",
+      "acceptance_limit": 1.3679999999999999,
+      "meets_directional_5pct_limit": false
+    }
+  },
+  "all_numeric_limits_met": false,
+  "caveat": "Numeric comparison only: original split, metric settings, and repeat aggregation not fully verified. No test-set checkpoint selection."
+}

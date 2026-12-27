@@ -1,0 +1,27 @@
+# NeuroSonic V3 — Reference-guided independent implementation
+
+## Evidence hierarchy
+The primary NeuroSonic paper takes precedence. Reference 14 is consulted for the velocity-supervision implementation, where it is cited directly. No author implementation was consulted. The original project files and checkpoints are intentionally untouched. V3 has a separate training entrypoint and output directory.
+
+## Source-grounded decisions
+- NeuroSonic v1 (https://arxiv.org/html/2606.24087v1), Sec. 2.1–2.2, Eqs. 3 and 11: Gaussian source, linear interpolation, EEG-conditioned clean waveform prediction, L1 velocity objective. Sec. 3.2: 16 blocks, 1024 hidden units, 16 heads, gated MLP expansion 4, selective middle-block dropout, 400 epochs, batch 32, AdamW, cosine schedule, EMA, 100 fixed Heun steps. Preserve the existing architecture.
+- Li & He, Reference 14 (https://arxiv.org/html/2511.13720v2), Sec. 4.3 and Appendix A/Table 9: logit-normal flow-time sampling (mu=-0.8, sigma=0.8), floor of 0.05 on division by 1-t, and a linear integration grid. Apply the floor to both target and predicted velocities during training and to predicted velocities during integration. These are inherited implementation choices, not verified NeuroSonic author settings.
+- The reference uses L2 velocity loss; retain NeuroSonic's L1. For FP32 arithmetic, cancel the common state term algebraically and average absolute waveform error divided by the same floored denominator. This equals a waveform-length-normalized L1 velocity norm. The unmodified NeuroSonic Eq. 11 would instead have an unclipped denominator. Clipping changes the field near the endpoint.
+- Use 99 Heun intervals and one final Euler interval over [0,1] to avoid evaluating the endpoint, as an explicit independent solver convention; with a floor of 0.05, the final Euler update is not equivalent to replacing the state with the clean prediction. This is not a claim that the authors used this exact endpoint convention.
+
+## Retained engineering choices (not specified by the primary paper)
+- EEG patch 40 samples, audio patch 640 samples; 100 tokens per modality. Original model, time embedding and normalization are unchanged. Dropout 0.1 in blocks 4–11 (zero-indexed).
+- Train subjects 1–4, validation 5, test 6. Reuse the existing verified dataset report and training-only EEG normalization. Waveform amplitude scaling by 68.42118623496707 is an independent adaptation supported by previous overfit experiments, not an author setting. Return to original waveform units before metrics and saving audio.
+- AdamW lr 3e-5, betas (0.9,0.999), weight decay 0.01, cosine minimum 1e-6, gradient norm cap 1, EMA 0.999, BF16 training, FP32 inference, seed 42. No new warmup, initialization, RoPE or extra losses. The legacy time_eps fields are retained for compatibility with ExperimentConfig, but are not used by the V3 sampler or solver.
+- Fresh initialization; do not resume a V1/V2 checkpoint. Latest V3 checkpoint is committed at the end of each epoch. Keep one full resume checkpoint and one best-generation EMA-only checkpoint selected by validation SC on the fixed 16-stimulus subset. Early evaluation epochs 1,5,10,20,50,100,200,300,400; every requested stopping epoch is also evaluated. Default bounded run pauses at epoch 20 without shortening the 400-epoch cosine schedule. Resume with --resume --until-epoch 400 (or another later epoch). Do not run two training processes against the same output directory. A failure before the next checkpoint commit may require repeating an epoch.
+- Generation validation uses fixed randomly selected distinct validation stimuli and identical per-example noise across matched/shuffled EEG; test subjects are untouched during training. This is a diagnostic, not an official paper metric protocol. The final evaluation command uses held-out test data, original waveform units, and the existing LSD/SC implementation. Optional FAD/VGGish and DNSMOS use the existing project dependencies; they are not independently verified against the authors' exact metric implementation. Inference timing includes the initial warm-up overhead in the first batch. No claim of exact metric comparability or paper-level performance.
+
+## Run from repository root
+1. `python -m Scripts.test_v3`
+2. `python -u -m Scripts.run_v3 --smoke`
+3. `python -u -m Scripts.run_v3 --until-epoch 20`
+4. `python -u -m Scripts.run_v3 --resume --until-epoch 400`
+5. Only after model selection: `python -u -m Scripts.run_v3 --evaluate test` (optional `--perceptual`, requires already installed compatible evaluation dependencies). Use `--checkpoint outputs/cinebrain_v3/checkpoints/latest.pt` to evaluate final rather than best-generation EMA. Default test evaluation is matched only, all distinct test stimuli, and saves the first 16 WAV pairs; `--max-samples` enables a quick check. Full evaluation is substantially more expensive than early validation.
+
+## Verification status
+CPU tests run against the provided independent project audit archive: logit-normal distribution, endpoint finiteness, clipped L1 equivalence, oracle solver, tiny actual NeuroSonic backward/AdamW/EMA/generation, and CLI import. GPU, real data, actual full checkpoint resume and final perceptual metrics have not been executed here. V3 depends on the existing Scripts.run_training.build_datasets API and source statistics; the CLI will fail rather than silently replace incompatible statistics. Performance is unknown until actual training and evaluation.
