@@ -1,0 +1,1333 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-29",
+  "scope": "CineBrain only, reference audit. This is not a runnable training configuration.",
+  "sources": {
+    "independent": "8809336297310c7782743a0308eccdcd518220ae",
+    "v6": "63dd3dcdb510f0b8d5e0c54e21c32901c87e1bdf",
+    "branch": "audit/neurosonic-official-stage02",
+    "paper": "https://arxiv.org/html/2606.24087v1",
+    "project": "https://y-research-sbu.github.io/NeuroSonic/",
+    "github": "https://github.com/Y-Research-SBU/NeuroSonic/",
+    "github_ref": "refs/heads/main",
+    "github_commit": "f71445d55a9614e24372013ae4f7d165281c5e18",
+    "github_tree": "3a635b6be47bce445ec86119ed7e1f7da725606c",
+    "model": "https://huggingface.co/Y-Research-Group/NeuroSonic",
+    "model_revision": "4a5d269c66fda5f76ac4268b38f339c52f769529",
+    "checkpoint_url": "https://huggingface.co/Y-Research-Group/NeuroSonic/resolve/4a5d269c66fda5f76ac4268b38f339c52f769529/neurosonic_cine/checkpoint-last.pth",
+    "checkpoint_sha256": "d2a9f95909914cf39ada8704033bcb711097b409c1817016d3b213c0a3522b60",
+    "checkpoint_bytes": 1251296737,
+    "dataset_revision": "ba1498dab4e4c3e18d10b7ee6e957f4dcdfc4e6a",
+    "pair_index_sha256": "23724de44a3a087c17dff06a0c8837d3350c3a8804a054fb4eb67fc4419d29c4",
+    "dataset_repository_created_utc": "2026-09-30T17:56:39Z",
+    "dataset_revision_modified_utc": "2026-10-01T07:36:50Z"
+  },
+  "decision": {
+    "matched_protocol_status": "BLOCKED",
+    "accepted": null,
+    "relative_error_rule": "abs(estimate - target) / abs(target) <= 0.05",
+    "symmetric": true,
+    "requires_matched_protocol": true,
+    "training_launched": false,
+    "v6_changed": false
+  },
+  "paper_v1": {
+    "section_2_1": "Linear interpolation with constant target equal to endpoint difference and L1 velocity error.",
+    "section_2_2": {
+      "noise": "N(0,I)",
+      "prediction": "clean signal",
+      "velocity": "(prediction - z)/(1-t)",
+      "velocity_target": "X - epsilon",
+      "loss": "expected L1 norm",
+      "joint_order": [
+        "EEG",
+        "noisy audio"
+      ],
+      "attention": "global, per-head Q/K RMS normalization",
+      "residual_modulation": "time-adaptive LN with gated residuals"
+    },
+    "section_3_1": {
+      "holdout": "cross-subject",
+      "preprocessing": [
+        "synchronized clips",
+        "MRI artifact correction where applicable",
+        "0.1–30 Hz band-pass",
+        "50 Hz notch",
+        "ICA for ocular, muscular and cardiac artifacts"
+      ]
+    },
+    "section_3_2": {
+      "depth": 16,
+      "width": 1024,
+      "heads": 16,
+      "nominal_mlp_ratio": 4,
+      "dropout": "attention, projection and feed-forward in middle blocks only",
+      "epochs": 400,
+      "batch_size": 32,
+      "optimizer": "AdamW",
+      "schedule": "cosine",
+      "ema": true,
+      "hardware": "RTX 5090 32 GB",
+      "solver": "fixed Heun",
+      "steps": 100
+    },
+    "cine_tables": {
+      "means": {
+        "fad": 39.06,
+        "lsd": 14.24,
+        "sc": 0.64,
+        "sig": 1.95,
+        "bak": 1.64,
+        "ovrl": 1.44
+      },
+      "sd": {
+        "fad": 0.52,
+        "lsd": 0.31,
+        "sc": 0.04,
+        "sig": 0.04,
+        "bak": 0.04,
+        "ovrl": 0.01
+      },
+      "sd_unit": null,
+      "gt": {
+        "sig": 2.41,
+        "bak": 1.75,
+        "ovrl": 1.67
+      },
+      "timing_seconds": 0.86
+    }
+  },
+  "v6_file": "Configs/cinebrain_v6.json",
+  "v6_config": {
+    "experiment_name": "cinebrain_v6",
+    "output_root": "outputs",
+    "model": {
+      "eeg_channels": 64,
+      "eeg_patch_size": 40,
+      "audio_patch_size": 640,
+      "hidden_dim": 1024,
+      "num_heads": 16,
+      "num_blocks": 16,
+      "expansion_ratio": 4,
+      "frequency_dim": 256,
+      "max_eeg_tokens": 100,
+      "max_audio_tokens": 100,
+      "attn_dropout": 0.1,
+      "proj_dropout": 0.1,
+      "mlp_dropout": 0.1,
+      "dropout_start": 4,
+      "dropout_end": 12
+    },
+    "training": {
+      "epochs": 400,
+      "batch_size": 32,
+      "micro_batch_size": 32,
+      "learning_rate": 0.0001,
+      "weight_decay": 0.01,
+      "min_learning_rate": 0.000001,
+      "precision": "bf16",
+      "optimizer_foreach": false,
+      "max_grad_norm": null,
+      "ema_decay": 0.999,
+      "time_eps": 0.001,
+      "seed": 42,
+      "num_workers": 8,
+      "checkpoint_dir": "outputs/cinebrain_v6/checkpoints",
+      "checkpoint_interval": 10,
+      "keep_last_n": 2,
+      "log_interval": 100
+    },
+    "dataset": {
+      "dataset_name": "cinebrain",
+      "repo_id": "Y-Research-Group/NeuroSonic",
+      "data_root": "datasets/cinebrain",
+      "revision": "ba1498dab4e4c3e18d10b7ee6e957f4dcdfc4e6a",
+      "eeg_channels": 64,
+      "eeg_sampling_rate": 1000,
+      "audio_sampling_rate": 16000,
+      "duration_seconds": 4,
+      "train_subjects": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "val_subjects": [
+        5
+      ],
+      "test_subjects": [
+        6
+      ],
+      "normalization": "channelwise"
+    },
+    "inference": {
+      "num_steps": 100,
+      "solver": "heun",
+      "time_eps": 0.001,
+      "batch_size": 1,
+      "seed": 42
+    }
+  },
+  "official_cli": {
+    "source": "train.py:150-313 get_args_parser().parse_args([]), environment-dependent paths as observed. EAV-oriented defaults only.",
+    "defaults": {
+      "P_mean": -2.5,
+      "P_std": 1,
+      "attn_dropout": 0,
+      "audio_dir": "",
+      "audio_ext": "npy",
+      "audio_freq": 80,
+      "audio_index_width": 6,
+      "audio_len": 80000,
+      "audio_norm": "peak",
+      "audio_norm_eps": 1e-8,
+      "audio_norm_max_gain": 20,
+      "audio_norm_target": 0.95,
+      "audio_patch_f": 16,
+      "audio_patch_len": 256,
+      "audio_patch_t": 8,
+      "audio_sr": 16000,
+      "audio_time": 400,
+      "auto_split": false,
+      "batch_size": 32,
+      "blr": 0.00005,
+      "cfg": 1,
+      "compile": false,
+      "cond_drop_prob": 0,
+      "dataset": "eav_input_images",
+      "device": "cuda",
+      "dist_on_itp": false,
+      "dist_url": "env://",
+      "eav_prepared_dir": "",
+      "eeg_channels": 30,
+      "eeg_frame_len": 50,
+      "eeg_hop": 50,
+      "eeg_input_channels": 30,
+      "eeg_norm": true,
+      "eeg_norm_eps": 0.000001,
+      "eeg_root": "",
+      "eeg_time": 500,
+      "ema_decay1": 0.9999,
+      "ema_decay2": 0.9996,
+      "ema_sampling": 1,
+      "epochs": 400,
+      "eval_freq": 40,
+      "eval_split": "val",
+      "eval_t_start": 0,
+      "evaluate_gen": false,
+      "gen_bsz": 256,
+      "interval_max": 1,
+      "interval_min": 0,
+      "local_rank": -1,
+      "log_freq": 100,
+      "lr": null,
+      "lr_schedule": "cosine",
+      "min_lr": 0,
+      "mmap": false,
+      "model": "NeuroSonic-L",
+      "noise_scale": 0.3,
+      "num_samples": 50000,
+      "num_sampling_steps": 100,
+      "num_workers": 12,
+      "online_eval": false,
+      "output_dir": "./outputs",
+      "pair_index": "",
+      "pin_mem": true,
+      "proj_dropout": 0,
+      "resume": "",
+      "sampling_method": "heun",
+      "save_last_freq": 20,
+      "seed": 0,
+      "split_seed": 1,
+      "start_epoch": 0,
+      "t_dist": "lognormal",
+      "t_eps": 0.02,
+      "test_ratio": 0,
+      "val_ratio": 0.2,
+      "warmup_epochs": 5,
+      "weight_decay": 0,
+      "world_size": 1
+    },
+    "derived_single_rank_peak_lr": 0.00000625,
+    "unused_mel_fields": [
+      "audio_freq",
+      "audio_time",
+      "audio_patch_f",
+      "audio_patch_t"
+    ]
+  },
+  "official_constructor_defaults": {
+    "source": "neurosonic/model.py:166-179, bare constructor before factory and CLI overrides",
+    "audio_len": 64000,
+    "audio_patch_len": 256,
+    "eeg_channels": 64,
+    "eeg_time": 4000,
+    "eeg_frame_len": 80,
+    "eeg_hop": 80,
+    "hidden_size": 768,
+    "depth": 12,
+    "num_heads": 12,
+    "mlp_ratio": 4,
+    "attn_drop": 0,
+    "proj_drop": 0
+  },
+  "official_eav_example_only": {
+    "source": "scripts/train_eav.sh:7-19",
+    "dataset": "EAV",
+    "lr": 0.0001,
+    "min_lr": 0.000001,
+    "warmup_epochs": 0,
+    "batch_size": 32,
+    "epochs": 400,
+    "auto_split": true,
+    "online_eval": true,
+    "eval_freq": 40,
+    "save_last_freq": 50
+  },
+  "official_code_behavior": {
+    "source": "See findings for both pinned source spans.",
+    "optimizer_betas": [
+      0.9,
+      0.95
+    ],
+    "lr_step": "before each batch by fractional epoch",
+    "ema_tracks": 2,
+    "loss_reduction": "mean over all elements",
+    "solver_grid": "steps nodes inclusive, final clean prediction",
+    "engine_metrics": [
+      "waveform MSE",
+      "waveform L1"
+    ]
+  },
+  "checkpoint_observed": {
+    "top_level_keys": [
+      "model"
+    ],
+    "tensor_count": 243,
+    "dtype": "torch.float32",
+    "elements": 312800832,
+    "module_metadata_fields": [
+      "version"
+    ],
+    "block_indices": [
+      0,
+      15
+    ],
+    "block_indices_inclusive": true,
+    "representative_tensor_shapes": {
+      "model.eeg_mlp.0.weight": [
+        1024,
+        5120
+      ],
+      "model.eeg_mlp.2.weight": [
+        1024,
+        1024
+      ],
+      "model.eeg_pos": [
+        1,
+        50,
+        1024
+      ],
+      "model.eeg_type": [
+        1,
+        1,
+        1024
+      ],
+      "model.audio_embed.weight": [
+        1024,
+        256
+      ],
+      "model.audio_pos.weight": [
+        250,
+        1024
+      ],
+      "model.audio_type": [
+        1,
+        1,
+        1024
+      ],
+      "model.t_embedder.mlp.0.weight": [
+        1024,
+        256
+      ],
+      "model.t_embedder.mlp.2.weight": [
+        1024,
+        1024
+      ],
+      "model.blocks.0.norm1.weight": [
+        1024
+      ],
+      "model.blocks.0.norm2.weight": [
+        1024
+      ],
+      "model.blocks.0.attn.qkv.weight": [
+        3072,
+        1024
+      ],
+      "model.blocks.0.attn.q_norm.weight": [
+        64
+      ],
+      "model.blocks.0.attn.k_norm.weight": [
+        64
+      ],
+      "model.blocks.0.mlp.w12.weight": [
+        5460,
+        1024
+      ],
+      "model.blocks.0.mlp.w3.weight": [
+        1024,
+        2730
+      ],
+      "model.blocks.0.adaLN_modulation.1.weight": [
+        6144,
+        1024
+      ],
+      "model.final_layer.norm_final.weight": [
+        1024
+      ],
+      "model.final_layer.adaLN_modulation.1.weight": [
+        2048,
+        1024
+      ],
+      "model.final_layer.linear.weight": [
+        256,
+        1024
+      ]
+    }
+  },
+  "checkpoint_training_configuration": {
+    "args": null,
+    "optimizer_state": null,
+    "ema_states": null,
+    "epoch": null,
+    "scheduler_state": null,
+    "training_revision": null,
+    "actual_run_flags_verified": [],
+    "unknown_fields": "No training argument namespace. Null means unrecovered, including when a default exists.",
+    "unverified": [
+      "dataset version",
+      "paired reader",
+      "EEG input channel order",
+      "normalization",
+      "folds",
+      "optimizer and schedule",
+      "seeds",
+      "effective batch",
+      "epochs completed",
+      "EMA provenance",
+      "dropout rates",
+      "noise_scale",
+      "time law and parameters",
+      "t_eps",
+      "CFG",
+      "evaluation sampler settings",
+      "precision used during training",
+      "selection",
+      "feature extractors",
+      "aggregation unit"
+    ]
+  },
+  "shape_compatible_model_only": {
+    "basis": "Pinned L factory plus constructor signal dimensions, existing waveform length and first 64 channels. Tested strict, not recovered run flags.",
+    "model": "NeuroSonic-L",
+    "depth": 16,
+    "hidden_size": 1024,
+    "num_heads": 16,
+    "head_width": 64,
+    "eeg_input_product": 5120,
+    "eeg_tokens": 50,
+    "audio_tokens": 250,
+    "ffn_width": 2730,
+    "cli_overrides_for_probe_only": {
+      "audio_len": 64000,
+      "eeg_channels": 64,
+      "eeg_time": 4000,
+      "eeg_frame_len": 80,
+      "eeg_hop": 80
+    },
+    "constraints": [
+      "eeg_channels * eeg_frame_len = 5120",
+      "floor(eeg_time / eeg_hop) = 50",
+      "ceil(audio_len / 256) = 250"
+    ],
+    "strict_load": true
+  },
+  "cpu_verification": {
+    "unit_tests": {
+      "run": 33,
+      "passed": 33,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 43.843
+    },
+    "probe_exit_code": 0,
+    "reference_reader_import": "ModuleNotFoundError: neurosonic.datasets",
+    "strict_v6": {
+      "success": false,
+      "missing": 303,
+      "unexpected": 243,
+      "common_after_prefix_removal": 0
+    },
+    "strict_cli": {
+      "success": false,
+      "shape_conflicts": [
+        "model.audio_pos.weight",
+        "model.eeg_mlp.0.weight",
+        "model.eeg_pos"
+      ]
+    },
+    "strict_compatible": {
+      "success": true,
+      "missing": 0,
+      "unexpected": 0
+    },
+    "test_input_triplet": [
+      1,
+      0,
+      0
+    ],
+    "held_out_evaluation": false,
+    "seed": 42,
+    "paired_rows": 32400,
+    "split_helper_if_forced": {
+      "train": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "val": [
+        6
+      ],
+      "test": []
+    },
+    "raw_patch_max_diff_at_common_width": {
+      "eeg": 0,
+      "audio": 0
+    },
+    "attention_max_diff": 7.152557373046875e-7,
+    "time_max_diff": {
+      "v6": 1.299591302871704,
+      "scale_one": 0
+    },
+    "hybrid_max_diff": 3.213062882423401e-8,
+    "objective_shared_predictor": {
+      "official": 0.01596558280289173,
+      "v6": 1021.7973022460938,
+      "ratio": 64000,
+      "clean_max_diff": 0
+    },
+    "reduced_solver": {
+      "calls_each": 199,
+      "max_diff": 0.008802175521850586
+    },
+    "candidate_fad": {
+      "feature_source": "one four-frame clip and half gain, direct waveform, local VGGish and bundled helper",
+      "v6": 0.94608007005581,
+      "bundled_common_features": 0.8953256607055664,
+      "bundled_separate_features": 0.8946981430053711,
+      "bundled_identity": -0.04368114471435547,
+      "official_table_scorer_confirmed": false
+    },
+    "reference_probe_rerun_output_identical": true
+  },
+  "findings": [
+    {
+      "id": "D01",
+      "priority": "P0 · Data",
+      "title": "Pair lookup and storage",
+      "paper": "§3.1",
+      "status": "PARTIAL",
+      "v6_lines": [
+        "Src/dataset.py:98-155",
+        "Src/dataset.py:162-187",
+        "Src/dataset.py:226-257"
+      ],
+      "official_lines": [
+        "README.md:69-74",
+        "train.py:16-17",
+        "train.py:159-174",
+        "train.py:261-273",
+        "train.py:356-374"
+      ],
+      "v6": "CineBrainDataset reads NPZ triplets in order, seeks per-subject NPY and six-digit mono WAV inside TAR, checks 16 kHz and 64,000 samples.",
+      "official": "Code documents the same three index keys. EEGAudioPairedDataset gets index, roots, extension, width and mmap. CLI defaults to EAV, NPY, 80,000 samples. Both imported dataset modules are absent.",
+      "impact": "An EAV-shaped setup fails strict loading. ID swaps or length drift invalidate paired scores.",
+      "proposed_v7": "Bind V7 to the same pinned NPZ and WAV paths. Export ordered triplets and per-array checksums. Request the paired reader and Cine invocation before declaring parity.",
+      "verification": "R D01 + P/D, compare all triplets and one raw pair against the recovered loader.",
+      "retraining_from_v6": "Only if training pairs or decoding differ"
+    },
+    {
+      "id": "D02",
+      "priority": "P0 · Data",
+      "title": "Subject assignment",
+      "paper": "§3.1",
+      "status": "DEFAULT",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:49-61",
+        "Scripts/run_v6.py:74-83",
+        "Scripts/run_v6.py:118-121"
+      ],
+      "official_lines": [
+        "train.py:55-119",
+        "train.py:274-282",
+        "train.py:396-433"
+      ],
+      "v6": "Fixed train 1–4, validation 5, test 6. All test stimuli recur in training.",
+      "official": "_split_subjects shuffles unique sorted IDs by RandomState, rounds and bounds counts. CLI auto_split off uses the full dataset for both. evaluate_gen forces split. With ratios .2/0 and seed 1 the helper yields train 1–5, val 6, test empty. Selecting test then raises.",
+      "impact": "Unsplit training can include evaluation subjects. Different folds change estimates. Stimulus reuse alone violates no stated rule.",
+      "proposed_v7": "Retain the current subject manifest. Recover train, validation and evaluation IDs for each run. Assert disjoint train and held-out subjects, report stimulus overlap and fail closed on empty folds.",
+      "verification": "R D02 + P/D, assert ordered membership using the actual index helper and compare fold manifests.",
+      "retraining_from_v6": "If training membership changes"
+    },
+    {
+      "id": "D03",
+      "priority": "P0 · Data",
+      "title": "EEG preprocessing and channels",
+      "paper": "§3.1",
+      "status": "BLOCKED",
+      "v6_lines": [
+        "Src/dataset.py:184-211",
+        "Src/preprocessing.py:64-134"
+      ],
+      "official_lines": [
+        "train.py:180-191",
+        "train.py:368-373",
+        "neurosonic/model.py:255-274"
+      ],
+      "v6": "Preprocessed arrays must have 69 or 70 channels and 4,000 time samples. Select first 64 and cast FP32. No local temporal filtering, realignment or ICA in this path.",
+      "official": "Loader receives separate input channel count and time. Model crops leading channels and pads or trims time. Shape comments and loader flags cannot verify electrode identities, alignment, MRI correction, 0.1–30 Hz passband, 50 Hz notch or ICA.",
+      "impact": "Wrong order or a time offset changes the conditioning signal. Repeating filters may distort previously processed data.",
+      "proposed_v7": "Require acquisition-to-clip history, clock and channel map. Validate against raw indexed segments and aligned timestamps before applying any transform. Preserve 64 × 4,000 input for the shape probe.",
+      "verification": "R D03 + P/D checks the first 64 values by channel. Compare channel IDs, offsets and sample arrays to a supplied reference export.",
+      "retraining_from_v6": "If conditioning inputs change"
+    },
+    {
+      "id": "D04",
+      "priority": "P0 · Data",
+      "title": "EEG normalization",
+      "paper": "§3.1 unspecified statistics",
+      "status": "DEFAULT",
+      "v6_lines": [
+        "Src/preprocessing.py:4-61",
+        "Src/dataset.py:212-220",
+        "Scripts/run_training.py:120-154"
+      ],
+      "official_lines": [
+        "train.py:185-191",
+        "train.py:368-371"
+      ],
+      "v6": "Train-wide per-channel population mean and standard deviation, broadcast to every clip, denominator std + 1e−8.",
+      "official": "CLI help enables per-example, per-channel temporal z-score with std clamp 1e−6. Reader implementation, variance convention and actual flags missing.",
+      "impact": "Changes per-clip amplitude and offsets, potentially the effective EEG conditioning.",
+      "proposed_v7": "Expose a distinct normalization mode only with reference statistics or examples. Check constant channels, near-constant channels and ordinary clips. Keep train statistics isolated from test.",
+      "verification": "R D04 + P/D and U. Once supplied, compare normalized arrays and each channel’s mean and standard deviation on identical IDs.",
+      "retraining_from_v6": "If training transform changes"
+    },
+    {
+      "id": "D05",
+      "priority": "P0 · Data",
+      "title": "Audio gain",
+      "paper": "Eq. 3, §3.1 unspecified gain",
+      "status": "DEFAULT",
+      "v6_lines": [
+        "Src/dataset.py:226-257",
+        "Src/train.py:86-100"
+      ],
+      "official_lines": [
+        "train.py:163-174",
+        "train.py:361-367",
+        "third_party/kadtk/kadtk/model_loader.py:69-77"
+      ],
+      "v6": "SoundFile float32 samples without clip gain feed the loss.",
+      "official": "CLI peak target .95, epsilon 1e−8 and max gain 20. auto indicates WAV peak or NPY none. Bundled metric reader divides int16 by 32,768. Training reader absent.",
+      "impact": "Gain changes the audio-to-noise ratio, loss scale and scoring domain. Matching WAV decode cannot establish gain.",
+      "proposed_v7": "Separate PCM decoding, training gain and metric-domain conversion. Require reference gain factors, silence and clipping behavior. Never infer gain from a score.",
+      "verification": "R D05 + P/D checks WAV equality before gain. Compare reference pre/post gain, zero, low and high peak fixtures.",
+      "retraining_from_v6": "If training scale changes"
+    },
+    {
+      "id": "E01",
+      "priority": "P0 · Evaluation",
+      "title": "Published spectral metrics",
+      "paper": "§3.2, Table 1",
+      "status": "BLOCKED",
+      "v6_lines": [
+        "Src/metrics.py:6-132",
+        "Src/evaluate.py:227-253"
+      ],
+      "official_lines": [
+        "neurosonic/engine.py:125-149",
+        "neurosonic/engine.py:180-192"
+      ],
+      "v6": "Centered Hann magnitude STFT, FFT/window 1,024, hop 256. LSD uses RMS over frequencies of 20 log10 magnitudes floored at 1e−7, then mean over frames. SC uses the norm ratio with reference floor 1e−7.",
+      "official": "evaluate calculates waveform MSE and L1. No LSD or SC scorer found in released Python.",
+      "impact": "Incompatible units and averaging can move comparisons independently of model quality.",
+      "proposed_v7": "Keep local metrics diagnostic. Recover reference STFT, scaling, silence, channel and aggregation rules. Re-score identical saved pairs without resynthesis.",
+      "verification": "R E01 + U spectral fixtures and P/M wave reductions. Require reference per-clip LSD and SC on the same fixtures.",
+      "retraining_from_v6": "No"
+    },
+    {
+      "id": "E02",
+      "priority": "P0 · Evaluation",
+      "title": "FAD extractor and input",
+      "paper": "§3.2, Table 1",
+      "status": "PARTIAL",
+      "v6_lines": [
+        "Src/perceptual_metrics.py:35-82",
+        "Src/v6_evaluation.py:66-74"
+      ],
+      "official_lines": [
+        "README.md:144-146",
+        "third_party/kadtk/kadtk/model_loader.py:28-49",
+        "third_party/kadtk/kadtk/model_loader.py:69-99",
+        "third_party/kadtk/kadtk/emb_loader.py:36-82",
+        "third_party/kadtk/kadtk/emb_loader.py:95-125"
+      ],
+      "v6": "FrechetAudioDistance VGGish, 16 kHz, PCA and final activation disabled. Frames promoted to float64 and pooled across clips.",
+      "official": "Bundled KADtk VGGishModel shares these switches, converts float32 embeddings to float16. File path can resample to mono 16-bit WAV and concatenate cached frames. Other encoders exist. No engine selection.",
+      "impact": "Quantization, file conversion, embedding weights and pooling affect FAD.",
+      "proposed_v7": "Pin the actual extractor, weights, input conversion and feature precision from the evaluation record. Keep a separate candidate KADtk parity fixture. Avoid reusing stale feature caches.",
+      "verification": "R E02 + P/M compares direct identical arrays before file conversion. U exercises the local backend. Repeat after the verified file round trip.",
+      "retraining_from_v6": "No"
+    },
+    {
+      "id": "E03",
+      "priority": "P0 · Evaluation",
+      "title": "FAD covariance and score",
+      "paper": "§3.2, Table 1",
+      "status": "PARTIAL",
+      "v6_lines": [
+        "Src/metrics.py:134-224",
+        "Src/v6_evaluation.py:67-74"
+      ],
+      "official_lines": [
+        "third_party/kadtk/kadtk/__main__.py:14-39",
+        "third_party/kadtk/kadtk/__main__.py:77-92",
+        "third_party/kadtk/kadtk/fad.py:25-83",
+        "third_party/kadtk/kadtk/fad.py:119-137",
+        "third_party/kadtk/kadtk/fad.py:150-182"
+      ],
+      "v6": "FP64 sample covariances, symmetric PSD sandwich, nonnegative eigenvalue and final distance clamps.",
+      "official": "Standalone KADtk CLI requires an encoder choice and --fad to replace its default kernel distance. Ordinary FAD uses FP32 by default, scipy sqrtm of covariance product and real part, no final clamp. Extrapolation is optional. No Cine invocation is provided.",
+      "impact": "Rank-deficient feature batches can produce negative identity scores. A short clip does not estimate the table FAD.",
+      "proposed_v7": "Retain raw outputs from both algorithms. Freeze the actual scorer and feature population first. Never choose a method by proximity to the target.",
+      "verification": "R E03 + P/M identical, half gain, common features and known translation. U singular covariance test.",
+      "retraining_from_v6": "No"
+    },
+    {
+      "id": "E04",
+      "priority": "P0 · Evaluation",
+      "title": "DNSMOS",
+      "paper": "§3.2, Table 2",
+      "status": "BLOCKED",
+      "v6_lines": [
+        "Src/perceptual_metrics.py:108-175",
+        "Src/v6_evaluation.py:74-88"
+      ],
+      "official_lines": [
+        "neurosonic/engine.py:144-170",
+        "neurosonic/engine.py:180-192"
+      ],
+      "v6": "TorchMetrics non-personalized CPU 16 kHz. SIG, BAK, OVRL and auxiliary P.808 for reference and generated signals.",
+      "official": "No DNSMOS runner, model identifiers, window policy or calibration in the released evaluation loop or source search.",
+      "impact": "Backend and clip handling affect absolute MOS and the GT control.",
+      "proposed_v7": "Obtain model hashes, version, clip extension, window aggregation and calibration. Score matched GT first. Keep P.808 auxiliary.",
+      "verification": "R E04 + U real DNSMOS tests. Compare per-ID GT and predicted outputs when a reference scorer exists.",
+      "retraining_from_v6": "No"
+    },
+    {
+      "id": "E05",
+      "priority": "P0 · Evaluation",
+      "title": "Sampling, output IDs and aggregation",
+      "paper": "§3.2, Tables 1–2",
+      "status": "CODE",
+      "v6_lines": [
+        "Scripts/run_v6.py:74-87",
+        "Src/v6_evaluation.py:35-88"
+      ],
+      "official_lines": [
+        "train.py:249-257",
+        "train.py:573-606",
+        "neurosonic/engine.py:73-77",
+        "neurosonic/engine.py:144-170",
+        "neurosonic/engine.py:180-192"
+      ],
+      "v6": "All 5,400 ordered test records retain triplets. Per-clip statistics, pooled FAD and separate supplied-run summary. A single run has no run SD.",
+      "official": "Cap 50,000 by default. Distributed sampler and ceiling per rank. Saves rank/ordinal NPY pairs only with evaluate_gen. Reduces MSE/L1 sums over whole batches before truncating files. No published SD unit.",
+      "impact": "Padding may duplicate IDs. Partial caps can count unsaved examples. Clip SD cannot substitute for subject or run SD.",
+      "proposed_v7": "Persist ID, fold, seed and weight branch per output. Trim before reduction, check uniqueness and reconstruct the paper’s grouping and SD convention from evidence.",
+      "verification": "R E05 + P/M cap example, P/D and U paired test. Reconcile saved IDs to counted IDs per rank and fold.",
+      "retraining_from_v6": "No, unless additional training folds are required"
+    },
+    {
+      "id": "E06",
+      "priority": "P0 · Evaluation",
+      "title": "Timing and inference precision",
+      "paper": "§3.2, Table 1",
+      "status": "CODE",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:63-68",
+        "Src/evaluate.py:118-141",
+        "Src/evaluate.py:195-214",
+        "Src/inference.py:25-69"
+      ],
+      "official_lines": [
+        "train.py:255-258",
+        "neurosonic/engine.py:119-145",
+        "neurosonic/engine.py:151-178"
+      ],
+      "v6": "Batch 1, model dtype, synchronized generation only after warm-up. Seconds divided by actual clip count.",
+      "official": "CLI generation batch 256. CUDA BF16 autocast. Timer spans loader iteration, generation, reductions, copies and writes. Rank zero divides by requested capped global count.",
+      "impact": "Timing windows, throughput and numerical precision differ. CPU checks cannot validate 0.86 s.",
+      "proposed_v7": "Log generation latency and end-to-end throughput separately with device, precision, batch, synchronization and count. Recover the table timing protocol before comparison.",
+      "verification": "R E06 + U generation path. Instrument both boundaries on identical IDs when hardware evaluation is authorized.",
+      "retraining_from_v6": "No"
+    },
+    {
+      "id": "E07",
+      "priority": "P0 · Evaluation",
+      "title": "Selection and resume",
+      "paper": "§3.2 unspecified selection",
+      "status": "CODE",
+      "v6_lines": [
+        "Src/train.py:229-269",
+        "Src/train.py:399-476",
+        "Scripts/run_v6.py:69-84",
+        "Scripts/run_evaluation.py:42-68"
+      ],
+      "official_lines": [
+        "train.py:492-544",
+        "train.py:547-569",
+        "train.py:618-640",
+        "neurosonic/engine.py:109-117"
+      ],
+      "v6": "Lowest fixed-noise EMA validation velocity loss each epoch selects best.pt. latest and periodic snapshots also saved.",
+      "official": "Direct file or highest last-ep series, legacy last, numbered then mtime fallback. Saves every 20 zero-based epochs by default and at end, plus positive multiples of 100. Online evaluation optional every 40 and last. No validation-best selector.",
+      "impact": "Last and best need not match. Artifact name does not establish paper selection.",
+      "proposed_v7": "Record epoch, validation policy, raw versus EMA and file digest. Keep selection separate from test scoring. Use the pinned export for compatibility only.",
+      "verification": "R E07 + P/K checks missing fields. U checkpoint roundtrip. Replay precedence on a temporary list of last, best and epoch paths.",
+      "retraining_from_v6": "No if required snapshot exists"
+    },
+    {
+      "id": "K01",
+      "priority": "P1 · Checkpoint and model",
+      "title": "State format and model factory",
+      "paper": "§3.2, export unspecified",
+      "status": "WEIGHTS",
+      "v6_lines": [
+        "Src/checkpoint.py:30-53",
+        "Scripts/run_evaluation.py:42-68",
+        "Src/neurosonic.py:31-124"
+      ],
+      "official_lines": [
+        "neurosonic/utils/misc.py:255-278",
+        "train.py:547-565",
+        "neurosonic/flow_matching.py:12-29",
+        "neurosonic/model.py:166-179",
+        "neurosonic/model.py:332-348"
+      ],
+      "v6": "V6 expects its own model, configuration and nested EMA state. Parameter names and shapes differ even after removing the official prefix.",
+      "official": "Release has only model with model.* keys. Full official resume expects model_ema1 and model_ema2 as well. Strict compatible factory is NeuroSonic-L with the transformer's temporal defaults. CLI dimensions fail.",
+      "impact": "Neither existing resume path can evaluate this file directly. Partial loads would leave random parameters.",
+      "proposed_v7": "Build a separate restricted evaluation-only loader. Verify hash, keys, shapes, nonpersistent index and complete strict assignment. Reject training resume, missing tensors or inferred EMA copies.",
+      "verification": "R K01 + P/K three strict loads, stripped-key intersection and CPU forward. U local checkpoint.",
+      "retraining_from_v6": "No for release evaluation"
+    },
+    {
+      "id": "A01",
+      "priority": "P1 · Checkpoint and model",
+      "title": "EEG frames and projection",
+      "paper": "Eq. 4",
+      "status": "WEIGHTS",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:4-14",
+        "Src/tokenization.py:32-63",
+        "Src/tokenization.py:91-103",
+        "Src/tokenization.py:142-155"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:168-173",
+        "neurosonic/model.py:194-202",
+        "neurosonic/model.py:255-276"
+      ],
+      "v6": "100 contiguous 64 × 40 frames, each projected once from 2,560 to 1,024.",
+      "official": "Weights constrain 50 positions and 5,120 inputs. With 64 × 4,000, constructor frame/hop 80 works. EEG MLP 5,120 → 1,024 → GELU → 1,024. Hop sets the frame count, view consumes contiguous frames.",
+      "impact": "The official encoder doubles the duration represented by each frame and changes the representation. A sliding-window port could misalign patches.",
+      "proposed_v7": "Implement leading-channel selection, configured pad/crop and channel-major contiguous flattening. Use the tested 80/80 compatibility dimensions with both learned layers. Validate actual channels separately.",
+      "verification": "R A01 + P/D compares hooked MLP inputs to patchify_eeg at 80, P/K verifies tensors. Repeat on a ramp and short input.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "A02",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Audio patching",
+      "paper": "Eqs. 4, 6",
+      "status": "WEIGHTS",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:4-14",
+        "Src/tokenization.py:5-30",
+        "Src/tokenization.py:102-106",
+        "Src/tokenization.py:147-173"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:204-211",
+        "neurosonic/model.py:278-300",
+        "neurosonic/model.py:319-327"
+      ],
+      "v6": "100 nonoverlapping 640-sample tokens, strict divisibility. 200 tokens combined.",
+      "official": "250 learned positions and a 256 → 1,024 linear layer. Right pad or trim, ceil patch count. Combined sequence 300 with EEG first. 64,000 is consistent with local audio and constructor.",
+      "impact": "Changes temporal resolution and quadratic attention cost. Position count alone allows a range of input lengths.",
+      "proposed_v7": "For this comparison use the existing 64,000 samples, 256-wide contiguous patches, exact pad/crop and EEG-first order. Preserve dataset length checks.",
+      "verification": "R A02 + P/D compares both patch layouts to the hooked input. P/K verifies weights. Round-trip the final partial patch.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "A03",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Position and modality",
+      "paper": "Eqs. 5–6",
+      "status": "WEIGHTS",
+      "v6_lines": [
+        "Src/tokenization.py:108-125",
+        "Src/tokenization.py:153-173",
+        "Src/embeddings.py:17-66"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:201-211",
+        "neurosonic/model.py:238-241",
+        "neurosonic/model.py:274-275",
+        "neurosonic/model.py:296-300",
+        "neurosonic/model.py:319-324"
+      ],
+      "v6": "Separate fixed sinusoidal buffers. Two learned type vectors start at zero.",
+      "official": "Learned eeg_pos [1,50,1024] and audio_pos.weight [250,1024], nonpersistent audio index. Both types and positions initialized with normal SD .02. No active RoPE.",
+      "impact": "A position buffer cannot represent the trained tables. Ordering matters for transfer.",
+      "proposed_v7": "Use the exact parameter layouts, add the two type vectors and modality-specific tables, recreate arange on the target device and leave rotary features disabled.",
+      "verification": "R A03 + P/K verifies shapes and strict load. P/A forward. Compare both post-addition tensors to encoder outputs.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "A04",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Time embedding",
+      "paper": "Eqs. 7–8, frequency scale unspecified",
+      "status": "CODE",
+      "v6_lines": [
+        "Src/embeddings.py:76-140",
+        "Src/neurosonic.py:84-87"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:12-49",
+        "neurosonic/model.py:191-192",
+        "neurosonic/model.py:316-317"
+      ],
+      "v6": "TimeEmbedding multiplies t by 1,000 before cosine and sine.",
+      "official": "TimestepEmbedder uses raw t. Same 256 features, period 10,000 and SiLU MLP. Tensor shapes constrain width only.",
+      "impact": "Identical weights encode different times, affecting every modulation and gate.",
+      "proposed_v7": "Use raw t and transfer both MLP layers. Test exact frequencies, cosine then sine order and endpoints.",
+      "verification": "R A04 + P/A time tests at 0, .25, .5, .99 and 1 plus hybrid forward.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "A05",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Residual normalization and modulation",
+      "paper": "Eqs. 7–8",
+      "status": "CODE",
+      "v6_lines": [
+        "Src/transformer.py:224-236",
+        "Src/transformer.py:268-279",
+        "Src/transformer.py:297-373"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:8-9",
+        "neurosonic/model.py:141-159",
+        "neurosonic/utils/model_util.py:151-165"
+      ],
+      "v6": "Affine-free LayerNorm followed by scale × normalized input + shift. Per branch scale, shift, gate.",
+      "official": "Learned RMSNorm with FP32 mean square, epsilon 1e−6. Chunks shift, scale, gate. Multiplier 1 + scale. Two norm weights per block in the export. Paper writes LN.",
+      "impact": "Centering, identity offset and chunk order change the entire residual stream. Key renaming alone cannot fix it.",
+      "proposed_v7": "Use the official RMSNorm, shift-first chunking, unit offset and unsquashed residual gates in the reference variant. Document departure from literal LN.",
+      "verification": "R A05 + P/K, P/A and R A05. Compare each branch on a nonzero-mean tensor and verify zero gates yield identity.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "A06",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Attention and Q/K",
+      "paper": "Eqs. 9–10",
+      "status": "PARTIAL",
+      "v6_lines": [
+        "Src/transformer.py:49-73",
+        "Src/transformer.py:110-170"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:52-97",
+        "neurosonic/utils/model_util.py:151-165"
+      ],
+      "v6": "Separate biased Q, K, V projections, per-head RMSNorm, PyTorch scaled_dot_product_attention normally, optional explicit path.",
+      "official": "Packed biased QKV, per-head learned RMSNorm, explicit FP32 QK logits scaled by 1/√64, softmax, dropout then V and projection. Both use 16 heads at width 1,024.",
+      "impact": "Layout blocks direct loading. Kernel and dtype can create rounding differences independently of the functional mapping.",
+      "proposed_v7": "Pack Q, K, V in that order or split rows and biases exactly. Preserve learned Q/K scales, explicit precision and projection. Check dropout off for comparison.",
+      "verification": "R A06 + P/A first attention using actual transferred parameters and P/A hybrid forward.",
+      "retraining_from_v6": "No for equivalent packing"
+    },
+    {
+      "id": "A07",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Gated feed-forward network",
+      "paper": "§3.2, Eq. 8",
+      "status": "WEIGHTS",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:8-12",
+        "Src/transformer.py:181-222"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:100-118",
+        "neurosonic/model.py:148-149",
+        "neurosonic/model.py:336-337"
+      ],
+      "v6": "Two separate 4,096-wide branches, SiLU gate and product, dropout then projection.",
+      "official": "Nominal ratio 4 followed by int(4096 × 2/3) = 2,730. Fused w12 has 5,460 rows, w3 has 2,730 inputs. Same gated product.",
+      "impact": "Changes parameter count and capacity in every block. Nominal 4× alone is insufficient.",
+      "proposed_v7": "Implement the exact integer truncation, fused gate/value order, dropout placement and w3 width. Require all 16 blocks to match.",
+      "verification": "R A07 + P/K verifies every w3 input and w12 tensor. Compare the fused and split gate outputs using its two row halves.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "A08",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Decoder and final modulation",
+      "paper": "§2.2 before Eq. 11",
+      "status": "WEIGHTS",
+      "v6_lines": [
+        "Src/neurosonic.py:121-124",
+        "Src/neurosonic.py:163-181",
+        "Src/tokenization.py:176-194"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:121-138",
+        "neurosonic/model.py:221-222",
+        "neurosonic/model.py:302-308",
+        "neurosonic/model.py:326-329"
+      ],
+      "v6": "Audio suffix goes directly through 1,024 → 640 and flatten.",
+      "official": "Final RMSNorm followed by time SiLU and 2,048-output shift/scale projection, unit-offset modulation, 1,024 → 256 linear, flatten and crop. Export contains all five final tensors.",
+      "impact": "The missing time-dependent output map changes clean estimates and endpoint behavior.",
+      "proposed_v7": "Implement exact time-modulated final layer on the audio suffix and trim to audio_len. Compare pre-head tokens and final audio separately.",
+      "verification": "R A08 + P/K, P/F clean forward and P/A hybrid. Compare the terminal head on identical suffix and time embeddings.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "A09",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Initialization",
+      "paper": "§3.2 unspecified",
+      "status": "CODE",
+      "v6_lines": [
+        "Src/tokenization.py:97-114",
+        "Src/transformer.py:297-303",
+        "Src/neurosonic.py:74-124"
+      ],
+      "official_lines": [
+        "neurosonic/model.py:226-253"
+      ],
+      "v6": "Framework linear initialization, zero types, ordinary modulation and output weights.",
+      "official": "Xavier uniform linear weights and zero biases, then normal SD .02 for time MLP weights, positions and types. Zero all modulation output layers and the final projection.",
+      "impact": "Fresh official blocks begin as identities and predict zero. Final learned weights cannot establish the original initializer.",
+      "proposed_v7": "Apply the official initialization sequence once for fresh V7 models. Never reinitialize after strict loading.",
+      "verification": "R A09 + P/I fresh head and R A09. Assert zero gates, identity block and zero output before any update.",
+      "retraining_from_v6": "Yes for scratch trajectory"
+    },
+    {
+      "id": "A10",
+      "priority": "P1 · Checkpoint and model",
+      "title": "Dropout",
+      "paper": "§3.2",
+      "status": "DEFAULT",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:15-19",
+        "Src/neurosonic.py:90-118"
+      ],
+      "official_lines": [
+        "train.py:154-157",
+        "neurosonic/flow_matching.py:18-27",
+        "neurosonic/model.py:145-149",
+        "neurosonic/model.py:214-219"
+      ],
+      "v6": "Attention, projection and MLP each .1 at indices 4–11, zero elsewhere.",
+      "official": "Same middle half for L. Feed-forward shares proj_drop. Both CLI rates zero. The paper enables middle dropout without giving rates. No dropout tensors.",
+      "impact": "Blind CLI use disables stated regularization. V6 rates are assumptions.",
+      "proposed_v7": "Retain the mask and link projection and MLP rates for reference behavior. Require documented Cine rates before training. Use eval mode for parity.",
+      "verification": "R A10 + P/K checks all block probabilities on CLI and V6, then inspect train/eval dropout masks with supplied rates.",
+      "retraining_from_v6": "If rates change"
+    },
+    {
+      "id": "F01",
+      "priority": "P1 · Flow and inference",
+      "title": "Gaussian prior and sampling order",
+      "paper": "Eqs. 1–3, 11",
+      "status": "CODE + DEFAULT",
+      "v6_lines": [
+        "Src/flow_matching.py:3-31",
+        "Src/objectives.py:86-111",
+        "Src/evaluate.py:186-193"
+      ],
+      "official_lines": [
+        "train.py:220-227",
+        "neurosonic/flow_matching.py:57-67",
+        "neurosonic/flow_matching.py:99-107",
+        "neurosonic/engine.py:132-140"
+      ],
+      "v6": "Unit Gaussian drawn before t during training. Independent unit initial noise at inference.",
+      "official": "Flow draws t first and scales Gaussian by noise_scale in interpolation, target and inference. Default .3 conflicts with unit prior in Eq. 3. Actual scale unknown.",
+      "impact": "Default variance .09 changes the signal-to-noise ratio. Same seed does not guarantee the same inputs.",
+      "proposed_v7": "Expose one explicit noise scale used consistently in training and sampling. Keep Eq. 3 unit scale for the paper path. Use .3 only for the labeled CLI comparison until verified. Capture t and noise separately.",
+      "verification": "R F01 + P/F replays reference order, checks target X − scaled noise. U unit Gaussian. P/S isolates identical initial state.",
+      "retraining_from_v6": "If training prior changes"
+    },
+    {
+      "id": "F02",
+      "priority": "P1 · Flow and inference",
+      "title": "Time distribution",
+      "paper": "Eqs. 1–3, 11 unspecified law",
+      "status": "DEFAULT",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:31-33",
+        "Src/flow_matching.py:6-27",
+        "Src/train.py:244-255"
+      ],
+      "official_lines": [
+        "train.py:220-227",
+        "neurosonic/flow_matching.py:136-150"
+      ],
+      "v6": "Uniform on [0,.999) in training and validation.",
+      "official": "Default lognormal branch computes exp(s)/(1+exp(s)) for normal s with mean −2.5 and SD 1, then clamps at .98. Sigmoid alternative, or uniform scaled by 1−t_eps. CLI t_eps=.02.",
+      "impact": "Default emphasizes much earlier states and changes exposure to late-time errors.",
+      "proposed_v7": "Port all three exact branches and the draw order to the reference harness. Require evidence for the active mode and parameters before training.",
+      "verification": "R F02 + P/F fixed-seed 4,096 draws, check support, empirical means and clamp counts. U V6 time tests.",
+      "retraining_from_v6": "If active distribution changes"
+    },
+    {
+      "id": "F03",
+      "priority": "P1 · Flow and inference",
+      "title": "Velocity target and denominator",
+      "paper": "Eqs. 1–3, 11",
+      "status": "CODE",
+      "v6_lines": [
+        "Src/objectives.py:28-60",
+        "Src/objectives.py:100-137",
+        "Src/flow_matching.py:29-31"
+      ],
+      "official_lines": [
+        "neurosonic/flow_matching.py:51-81",
+        "neurosonic/flow_matching.py:136-150",
+        "neurosonic/flow_matching.py:166-172"
+      ],
+      "v6": "Clean-state prediction, (prediction − z)/(1−t) at t below 1, rejects endpoint. Target X − supplied noise.",
+      "official": "Same target with scaled initial sample. clamp_min(t_eps) on 1−t. Training sampler already caps t at 1−t_eps. Floor becomes active at late inference times.",
+      "impact": "Interior training can agree exactly with supplied samples. An unrestricted endpoint would be singular.",
+      "proposed_v7": "Keep the exact reference clamp in the reference field and validate positive epsilon. Test interior, cap and terminal values. Keep V6 assumptions intact.",
+      "verification": "R F03 + P/F common states and P/S terminal trace. U rejects t=1 in the V6 training objective.",
+      "retraining_from_v6": "No on common interior support, otherwise if training field changes"
+    },
+    {
+      "id": "F04",
+      "priority": "P1 · Flow and inference",
+      "title": "L1 reduction",
+      "paper": "Eqs. 2, 11",
+      "status": "CODE",
+      "v6_lines": [
+        "Src/flow_matching.py:46-62",
+        "Src/objectives.py:118-137",
+        "Src/train.py:107-115",
+        "Src/train.py:135-148"
+      ],
+      "official_lines": [
+        "neurosonic/flow_matching.py:73-81",
+        "neurosonic/engine.py:33-47"
+      ],
+      "v6": "Absolute errors summed across samples of each waveform, then averaged across batch. Accumulation divides by example count.",
+      "official": "F.l1_loss mean over all coordinates and batch. Both predict clean audio and supervise only velocity.",
+      "impact": "Exactly 64,000× difference in loss and analytic gradient scale here. This need not imply a proportional AdamW update.",
+      "proposed_v7": "Use mean over batch and time for V7 reference loss and validation. Keep raw comparison logs separate. Do not compensate by guessing an LR change.",
+      "verification": "R F04 + P/F exact noise, time and prediction replay, assert V6 / 64,000 equals reference. U Eq. 11 tests.",
+      "retraining_from_v6": "Yes to reproduce training dynamics"
+    },
+    {
+      "id": "F05",
+      "priority": "P1 · Flow and inference",
+      "title": "Condition dropout and CFG",
+      "paper": "§2.2 unspecified guidance",
+      "status": "PARTIAL",
+      "v6_lines": [
+        "Src/objectives.py:88-137",
+        "Src/inference.py:58-74"
+      ],
+      "official_lines": [
+        "train.py:227-248",
+        "neurosonic/flow_matching.py:66-74",
+        "neurosonic/flow_matching.py:152-164"
+      ],
+      "v6": "Always conditional, no extra spectral supervision or guidance.",
+      "official": "Optional zero EEG mask in forward and two-prediction CFG over inclusive mean-time bounds. CLI drop 0, cfg 1, interval [0,1] gives a single conditional call.",
+      "impact": "No demonstrated active discrepancy. Enabling CFG would change conditioning and compute cost.",
+      "proposed_v7": "Keep conditional-only behavior for comparison with the default. Do not infer nonzero dropout or guidance from support for flags.",
+      "verification": "R F05 + P/F and P/S single conditional trace. U V6 objective.",
+      "retraining_from_v6": "No at defaults"
+    },
+    {
+      "id": "S01",
+      "priority": "P1 · Flow and inference",
+      "title": "Start state and RNG",
+      "paper": "Eq. 3, §2.2",
+      "status": "DEFAULT",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:63-68",
+        "Src/evaluate.py:102-110",
+        "Src/evaluate.py:186-206",
+        "Src/inference.py:34-56"
+      ],
+      "official_lines": [
+        "train.py:229-230",
+        "train.py:257-258",
+        "train.py:339-342",
+        "train.py:602-605",
+        "neurosonic/engine.py:132-141",
+        "neurosonic/flow_matching.py:97-113"
+      ],
+      "v6": "Seed 42, independent per-example CPU Gaussian sequence, no audio target in initial state.",
+      "official": "Default seed 0 plus rank, device draws by batch. Engine mixes t_start × GT with (1−t_start) × scaled noise. Default start 0. Generate clamps start, forces zero without x_init.",
+      "impact": "Positive starts expose the target. RNG device and batching change outputs even at identical seeds.",
+      "proposed_v7": "Enforce a zero start and target-independent inputs for paper reconstruction. Persist per-ID initial noise for solver comparisons. Recover run seeds and batch order separately.",
+      "verification": "R S01 + P/S fixed x_init. U inference. With identical z0 and EEG, permute GT and assert unchanged generation.",
+      "retraining_from_v6": "No"
+    },
+    {
+      "id": "S02",
+      "priority": "P1 · Flow and inference",
+      "title": "Heun grid and terminal prediction",
+      "paper": "§2.2, §3.2",
+      "status": "CODE",
+      "v6_lines": [
+        "Src/ode_solver.py:114-211",
+        "Src/v6.py:7-39",
+        "Scripts/run_v6.py:79-83"
+      ],
+      "official_lines": [
+        "train.py:239-248",
+        "neurosonic/flow_matching.py:114-134",
+        "neurosonic/flow_matching.py:166-172"
+      ],
+      "v6": "100 intervals at .01. First 99 have Heun correctors. Last returns x_pred at .99, equivalent to a final Euler step. Analytical callback is outside production.",
+      "official": "100 linspace nodes give 99 corrected intervals including t=1. Then a separate clean prediction at t=1. Default floor .02. Both use 199 conditional calls at cfg 1. Literal paper says 100 fixed Heun steps.",
+      "impact": "Counting calls hides a different state trajectory, time grid and final transformation.",
+      "proposed_v7": "Add a clearly named reference solver with 100 nodes, positive floor and extra clean call. Keep interval semantics separate. Do not silently change to 101 nodes or label either endpoint paper-confirmed.",
+      "verification": "R S02 + P/S fixed-noise real reduced model, compare call times and outputs. U analytical slopes exercise V6 only.",
+      "retraining_from_v6": "No"
+    },
+    {
+      "id": "T01",
+      "priority": "P2 · Training and state",
+      "title": "Batching and precision",
+      "paper": "§3.2",
+      "status": "PARTIAL",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:21-34",
+        "Scripts/run_training.py:157-185",
+        "Src/train.py:19-40",
+        "Src/train.py:118-175"
+      ],
+      "official_lines": [
+        "train.py:194-199",
+        "train.py:229-236",
+        "train.py:443-457",
+        "train.py:473-483",
+        "neurosonic/engine.py:26-47"
+      ],
+      "v6": "400 epochs, batch/microbatch 32, shuffled, retain tail, 8 workers, seed 42. CUDA BF16 if supported. No configured clipping.",
+      "official": "400 and 32 per rank, random or distributed sampler, drop_last true, 12 workers, seed 0 + rank. CUDA BF16 autocast, step per batch. World size affects effective batch.",
+      "impact": "Both yield 675 batches on 21,600 examples on one rank. Shards, tail handling and RNG affect trajectory.",
+      "proposed_v7": "Match reference sampler and tail handling for comparison. Require effective batch, rank count, ordering and seeds to be recorded. Preserve the paper's batch 32.",
+      "verification": "R T01 + P/T batch arithmetic and U temporary CPU fit. Check the last batch of a nondivisible fixture.",
+      "retraining_from_v6": "If update sequence changes"
+    },
+    {
+      "id": "T02",
+      "priority": "P2 · Training and state",
+      "title": "AdamW and decay groups",
+      "paper": "§3.2",
+      "status": "CODE",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:25-30",
+        "Src/train.py:318-324"
+      ],
+      "official_lines": [
+        "train.py:207-208",
+        "train.py:488-490",
+        "neurosonic/utils/misc.py:240-252"
+      ],
+      "v6": "AdamW on all parameters, PyTorch betas (.9,.999), decay .01, foreach false.",
+      "official": "AdamW betas (.9,.95), default decay 0. One-dimensional, bias, skip-list and diffloss parameters excluded from decay. Actual decay unknown.",
+      "impact": "Different second-moment history and regularization. Grouping matters with nonzero decay.",
+      "proposed_v7": "Port beta settings and parameter grouping. Resolve actual decay from run evidence. Check group membership and step state on cloned parameters.",
+      "verification": "R T02 + P/T inspects defaults and builds official groups. U local fit. Compare one common-gradient update for verified settings.",
+      "retraining_from_v6": "Yes"
+    },
+    {
+      "id": "T03",
+      "priority": "P2 · Training and state",
+      "title": "LR and cadence",
+      "paper": "§3.2",
+      "status": "CODE + DEFAULT",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:22-28",
+        "Src/train.py:327-333",
+        "Src/train.py:380-420"
+      ],
+      "official_lines": [
+        "train.py:194-207",
+        "train.py:473-479",
+        "neurosonic/engine.py:26-28",
+        "neurosonic/utils/lr_sched.py:4-21",
+        "scripts/train_eav.sh:7-19"
+      ],
+      "v6": "CosineAnnealingLR steps after each epoch from 1e−4 toward 1e−6, no warmup.",
+      "official": "Before each batch use fractional epoch. CLI base 5e−5 × effective batch / 256 unless lr supplied. Warmup 5 epochs, min 0. EAV script sets 1e−4, min 1e−6 and no warmup.",
+      "impact": "At CLI single-rank batch 32 the peak is 6.25e−6. Even matching endpoints would leave a different update cadence.",
+      "proposed_v7": "Implement fractional scheduling and explicit effective batch calculation. Require Cine LR, min and warmup evidence. Exclude EAV flags as Cine evidence.",
+      "verification": "R T03 + P/T traces fraction 0, .5, 5, 200 and 400. U local scheduler. Compare first and last actual batch indices.",
+      "retraining_from_v6": "Yes for different schedule"
+    },
+    {
+      "id": "T04",
+      "priority": "P2 · Training and state",
+      "title": "EMA tracking and evaluation",
+      "paper": "§3.2",
+      "status": "CODE + DEFAULT",
+      "v6_lines": [
+        "Configs/cinebrain_v6.json:31-32",
+        "Src/ema.py:11-53",
+        "Src/train.py:172-175",
+        "Src/train.py:336-339"
+      ],
+      "official_lines": [
+        "train.py:209-218",
+        "train.py:556-569",
+        "neurosonic/flow_matching.py:174-182",
+        "neurosonic/engine.py:45-47",
+        "neurosonic/engine.py:109-117",
+        "neurosonic/engine.py:194-196"
+      ],
+      "v6": "One EMA .999 after each update, buffers copied. Validation and scoring use this EMA.",
+      "official": "Two parameter lists updated after each step. CLI .9999 and .9996. Evaluation temporarily selects branch 1 by default or branch 2. Neither list exists in the export.",
+      "impact": "Averaging horizon and selection change predictions. Missing tracks cannot be recovered from final tensors.",
+      "proposed_v7": "Track and serialize both for a reference training run only when decays are identified. Record evaluation branch. For the export use model directly and label EMA identity unknown.",
+      "verification": "R T04 + P/T unit perturbation through both EMA implementations, P/K keys, U local roundtrip.",
+      "retraining_from_v6": "Only to reconstruct absent tracks without step history"
+    }
+  ]
+}
