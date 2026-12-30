@@ -70,5 +70,13 @@ def compare_generation(net, flow, eeg, target, noise, nodes, micro):
             for e, n in zip(inputs.split(micro), noise.split(micro), strict=True)
         ]
         values = spectral(torch.cat(waves), target)
-        rows[name] = dict(per_clip=values, mean={k: float(np.mean(v)) for k, v in values.items()})
+        means = {k: float(np.mean(v)) for k, v in values.items()}
+        ratios = [
+            pred / ref if ref > 0 else None
+            for pred, ref in zip(values["rms"], values["target_rms"], strict=True)
+        ]
+        defined = [value for value in ratios if value is not None]
+        values["rms_ratio"] = ratios
+        means["rms_ratio"] = float(np.mean(defined)) if defined else None
+        rows[name] = dict(per_clip=values, mean=means)
     return rows

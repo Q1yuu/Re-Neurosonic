@@ -1,6 +1,6 @@
 """Bounded fresh-start experiments. No released checkpoint is accepted as input."""
 
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from copy import deepcopy
 import json
 import math
@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from .v7_flow import Flow
 from .v7_model import Architecture, NeuroSonicV7
 from .v7_evaluation import compare_generation
+from .v7_pilot import save_final
 
 
 def schedule(options, update, total):
@@ -95,8 +96,12 @@ def save_state(path, c, net, averages, optimizer, update, budget, sampler):
 
 def load_experiment(path, branch, config):
     record = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
-    if record.get("format") != "v7-fresh" or branch not in ("model", "model_ema1", "model_ema2"):
-        raise ValueError("Expected a fresh V7 experiment snapshot and explicit weight branch")
+    if (
+        record.get("format") not in ("v7-fresh", "v7-pilot-weights")
+        or branch not in ("model", "model_ema1", "model_ema2")
+        or branch not in record
+    ):
+        raise ValueError("Expected an available weight branch from a V7 experiment")
     c = record["config"]
     for name in ("dataset", "model", "solver"):
         if c[name] != config[name]:
@@ -193,7 +198,7 @@ def promotion(runs):
     return winners[0] if len(winners) == 1 else None
 
 
-def run_candidate(c, stage, candidate, train, validation, folder, device):
+def run_candidate(c, stage, candidate, train, validation, folder, device, *, checkpoint_dir=None):
     """One isolated run. All candidates replay the same sample and RNG sequences."""
     options, plan = c["training"], c[stage]
     seed, micro = options["seed"], options["micro_batch_size"]
@@ -228,25 +233,39 @@ def run_candidate(c, stage, candidate, train, validation, folder, device):
     branch = options["ema_sampling"]
     folder.mkdir(parents=True, exist_ok=False)
     write_json(folder / "config.json", c)
+    if not overfit and checkpoint_dir is not None:
+        checkpoint_dir.mkdir(parents=True, exist_ok=False)
     history = []
+    raw_history = []
 
-    def evaluate(step):
-        context = nullcontext() if overfit else averages.sampling(net, branch)
+    def score(step, *, raw_diagnostic=False):
+        # Autocast caches parameter casts. End each context before swapping weights.
         amp = device.type == "cuda" and options["precision"] == "bf16"
-        with context, torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp):
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp):
             entry = compare_generation(net, flow, *fixed, c["solver"]["nodes"], micro)
         entry["step"] = step
-        write_json(folder / f"generation_{step:04}.json", entry)
-        history.append(entry)
+        entry["weights"] = "model" if overfit or raw_diagnostic else f"model_ema{branch}"
+        prefix = "generation_raw" if raw_diagnostic else "generation"
+        write_json(folder / f"{prefix}_{step:04}.json", entry)
+        (raw_history if raw_diagnostic else history).append(entry)
         print(
             candidate,
             step,
+            entry["weights"],
             "matched",
             entry["matched"]["mean"],
             "shuffled",
             entry["shuffled"]["mean"],
             flush=True,
         )
+
+    def evaluate(step):
+        if overfit:
+            score(step)
+        else:
+            with averages.sampling(net, branch):
+                score(step)
+            score(step, raw_diagnostic=True)
 
     evaluate(0)
     batches = iter(loader)
@@ -260,6 +279,7 @@ def run_candidate(c, stage, candidate, train, validation, folder, device):
             print(json.dumps(row, allow_nan=False), file=log, flush=True)
             if (step + 1) % interval == 0 or step + 1 == total:
                 evaluate(step + 1)
+            if overfit and ((step + 1) % interval == 0 or step + 1 == total):
                 save_state(
                     folder / f"step_{step + 1:04}.pt",
                     c,
@@ -283,6 +303,13 @@ def run_candidate(c, stage, candidate, train, validation, folder, device):
         separation=separation(history),
         accepted=None,
     )
+    if not overfit:
+        result["raw_history"] = raw_history
+        result["final_checkpoint"] = None
+        if checkpoint_dir is not None:
+            result["final_checkpoint"] = save_final(
+                checkpoint_dir / f"step_{total:04}.pt", c, net, averages, branch, total
+            )
     write_json(folder / "report.json", result)
     return result
 
