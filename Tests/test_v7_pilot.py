@@ -1,4 +1,4 @@
-"""Pilot safety and synthetic CPU integration. No RunPod artifact is simulated as genuine."""
+"""Pilot safety, archived overfit_02 evidence and reduced CPU integration."""
 
 import contextlib
 import io
@@ -13,10 +13,55 @@ import torch
 from Scripts.run_v7 import approved_overfit, main
 from Scripts.v7_checkpoint_inventory import inventory
 from Src.v7_data import load_config
-from Src.v7_evaluation import compare_generation
+from Src.v7_evaluation import compare_generation, summarize_generation
 from Src.v7_pilot import CHECKPOINT_BUDGET, LOG_BUDGET, raw_rankings, storage_plan
 from Src.v7_training import load_experiment, promotion, run_candidate
 from Tests.test_v7 import Fixture, small
+
+
+OVERFIT_02 = Path(__file__).resolve().parents[1] / "Results/cinebrain_v7/overfit_02"
+
+
+class RecordedOverfitTests(unittest.TestCase):
+    def test_genuine_report_matches_saved_plan_and_pinned_inputs(self):
+        fresh = OVERFIT_02 / "fresh"
+        config = load_config()
+        config["overfit"] = {"pairs": 4, "updates": 200, "eval_every": 100}
+        gate = approved_overfit(fresh / "report.json", config)
+        hashes = {
+            name: digest
+            for digest, name in (
+                row.split() for row in (OVERFIT_02 / "SHA256SUMS").read_text().splitlines()
+            )
+        }
+        self.assertEqual(gate["report_sha256"], hashes["report.json"])
+        self.assertEqual(gate["config_sha256"], hashes["config.json"])
+        self.assertEqual(gate["evaluation_steps"], [0, 100, 200])
+        self.assertTrue(gate["verified"] and gate["separation"])
+        self.assertEqual(
+            [(round(r["matched_sc"], 6), round(r["shuffled_sc"], 6)) for r in gate["final_checks"]],
+            [(0.916329, 0.950331), (0.950336, 1.021501)],
+        )
+
+    def test_recompute_recorded_means_and_both_rms_aggregations(self):
+        report = json.loads((OVERFIT_02 / "fresh/report.json").read_text())
+        ids = report["evaluation_ids"]
+        self.assertEqual(report["shuffled_ids"], ids[-1:] + ids[:-1])
+        for row in report["history"]:
+            for condition in ("matched", "shuffled"):
+                original = row[condition]
+                stats = summarize_generation(original["per_clip"])["mean"]
+                for key, expected in original["mean"].items():
+                    self.assertAlmostEqual(stats[key], expected, places=12)
+                if row["step"] == 200 and condition == "matched":
+                    self.assertAlmostEqual(stats["rms_recovery"], 0.756751880228664)
+                    self.assertAlmostEqual(stats["rms_ratio"], 0.7475508075938453)
+
+    def test_silent_targets_have_no_defined_ratio(self):
+        values = summarize_generation(dict(rms=[1.0, 0.0], target_rms=[0.0, 0.0]))
+        self.assertEqual(values["per_clip"]["rms_ratio"], [None, None])
+        self.assertIsNone(values["mean"]["rms_ratio"])
+        self.assertIsNone(values["mean"]["rms_recovery"])
 
 
 def point(step, error, shuffled=5.0):
@@ -27,7 +72,7 @@ def point(step, error, shuffled=5.0):
 
 
 class ApprovalTests(unittest.TestCase):
-    """Illustrative metrics only. Real approval occurs on the pod."""
+    """Synthetic approval and rejection cases independent of the archived run."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -239,6 +284,8 @@ class DualEvaluationTests(unittest.TestCase):
                 scores = compare_generation(net, flow, *fixed[0], 3, 1)
                 for condition in ("matched", "shuffled"):
                     self.assertEqual(scores[condition], run[key][-1][condition])
+                    mean = scores[condition]["mean"]
+                    self.assertEqual(mean["rms_recovery"], mean["rms"] / mean["target_rms"])
                     fields = scores[condition]["per_clip"]
                     self.assertTrue({"lsd", "sc", "mae", "rms_ratio"} <= fields.keys())
                     self.assertEqual(

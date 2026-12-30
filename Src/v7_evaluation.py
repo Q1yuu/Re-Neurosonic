@@ -57,6 +57,19 @@ def perceptual(reference, prediction):
     )
 
 
+def summarize_generation(values):
+    """Keep clip ratios separate from the ratio of means used for overfit_02 recovery."""
+    means = {k: float(np.mean(v)) for k, v in values.items()}
+    ratios = [
+        pred / ref if ref > 0 else None
+        for pred, ref in zip(values["rms"], values["target_rms"], strict=True)
+    ]
+    defined = [value for value in ratios if value is not None]
+    means["rms_ratio"] = float(np.mean(defined)) if defined else None
+    means["rms_recovery"] = means["rms"] / means["target_rms"] if means["target_rms"] > 0 else None
+    return dict(per_clip=dict(values, rms_ratio=ratios), mean=means)
+
+
 @torch.no_grad()
 def compare_generation(net, flow, eeg, target, noise, nodes, micro):
     """Rotate real EEG so every pair is mismatched. Reuse identical initial draws."""
@@ -69,14 +82,5 @@ def compare_generation(net, flow, eeg, target, noise, nodes, micro):
             flow.generate(net, e, n, nodes=nodes)
             for e, n in zip(inputs.split(micro), noise.split(micro), strict=True)
         ]
-        values = spectral(torch.cat(waves), target)
-        means = {k: float(np.mean(v)) for k, v in values.items()}
-        ratios = [
-            pred / ref if ref > 0 else None
-            for pred, ref in zip(values["rms"], values["target_rms"], strict=True)
-        ]
-        defined = [value for value in ratios if value is not None]
-        values["rms_ratio"] = ratios
-        means["rms_ratio"] = float(np.mean(defined)) if defined else None
-        rows[name] = dict(per_clip=values, mean=means)
+        rows[name] = summarize_generation(spectral(torch.cat(waves), target))
     return rows

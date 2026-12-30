@@ -1,6 +1,8 @@
 # V7 checkpoint retention and proposed cleanup
 
-**Proposal only · 2026-12-30.** All existing V1–V7 files stay in place. No removal, conversion, move or replacement is authorized. The local inventory found **0 bytes of confirmed duplicate savings**. The approximately 177 GiB on RunPod is operator-reported usage. Its file-level breakdown and recoverable amount are pending the read-only command below. The pilot does not require a cleanup.
+**Closed · 2026-12-30.** The operator reports 153 GiB of persistent storage in use after removing only the overfit_01 checkpoints at steps 10, 20 and 30 and V1 epoch_0390. All other checkpoints and experiment records were retained. No additional cleanup is requested or needed for this pilot.
+
+The original 177 GiB estimate and the local review below predate that cleanup. The local inventory found **0 bytes of confirmed duplicate savings**. The remaining proposal is historical and authorizes no action.
 
 ## Retain for replay and provenance
 
