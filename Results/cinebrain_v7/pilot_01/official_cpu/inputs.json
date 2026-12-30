@@ -1,0 +1,69 @@
+{
+  "inputs": {
+    "positions": [
+      1,
+      2
+    ],
+    "unit_noise_sha256": "66c2560128c46848016a7b5c25bb525f23380e40812f9be06e36ddf2fbd2b1a9",
+    "unit_noise_rms": 1.0029350519180298,
+    "splits": {
+      "subject1_control": {
+        "ids": [
+          [
+            1,
+            1127,
+            1127
+          ],
+          [
+            1,
+            2166,
+            2166
+          ]
+        ],
+        "shuffled_ids": [
+          [
+            1,
+            2166,
+            2166
+          ],
+          [
+            1,
+            1127,
+            1127
+          ]
+        ],
+        "eeg_sha256": "085538a52ff123e1638accaa3caea8257fb11b2d12b3050a60f16ec88b7f753d",
+        "target_sha256": "abbb5961090543decbe9015ee82b6e6f39c043667faa3111178a234867025be3",
+        "normalization": [
+          {
+            "raw_eeg_rms": 1.6335361578967422e-05,
+            "normalized_max_abs_channel_mean": 1.6570091077028337e-08,
+            "normalized_min_std": 0.9999999403953552,
+            "normalized_max_std": 1.0,
+            "channels_at_floor": 0,
+            "raw_peak": 0.110443115234375,
+            "raw_rms": 0.013693077489733696,
+            "gain": 8.601713180436585,
+            "peak": 0.949999988079071,
+            "target_rms": 0.11778392642736435
+          },
+          {
+            "raw_eeg_rms": 1.9369976143934764e-05,
+            "normalized_max_abs_channel_mean": 2.0980834847250662e-08,
+            "normalized_min_std": 0.9999999403953552,
+            "normalized_max_std": 1.0,
+            "channels_at_floor": 0,
+            "raw_peak": 0.09283447265625,
+            "raw_rms": 0.016044802963733673,
+            "gain": 10.23326758711374,
+            "peak": 0.9500000476837158,
+            "target_rms": 0.16419076919555664
+          }
+        ]
+      }
+    }
+  },
+  "device": "cpu",
+  "torch_version": "2.16.0",
+  "checkpoint_sha256": "d2a9f95909914cf39ada8704033bcb711097b409c1817016d3b213c0a3522b60"
+}
