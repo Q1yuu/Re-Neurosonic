@@ -1,0 +1,107 @@
+{
+  "experiment_name": "cinebrain_v7",
+  "purpose": "Reference comparison and bounded experiments only. Historical CineBrain flags unknown.",
+  "output_root": "outputs/cinebrain_v7",
+  "dataset": {
+    "dataset_name": "cinebrain",
+    "repo_id": "Y-Research-Group/NeuroSonic",
+    "data_root": "datasets/cinebrain",
+    "revision": "ba1498dab4e4c3e18d10b7ee6e957f4dcdfc4e6a",
+    "eeg_channels": 64,
+    "eeg_sampling_rate": 1000,
+    "audio_sampling_rate": 16000,
+    "duration_seconds": 4,
+    "train_subjects": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "val_subjects": [
+      5
+    ],
+    "test_subjects": [
+      6
+    ],
+    "normalization": "clip_channel",
+    "eeg_eps": 0.000001,
+    "audio_normalization": "peak",
+    "audio_target": 0.95,
+    "audio_eps": 1e-8,
+    "audio_max_gain": 20
+  },
+  "model": {
+    "channels": 64,
+    "eeg_length": 4000,
+    "frame": 80,
+    "hop": 80,
+    "audio_length": 64000,
+    "patch": 256,
+    "width": 1024,
+    "depth": 16,
+    "heads": 16,
+    "mlp_ratio": 4,
+    "time_dim": 256,
+    "attention_dropout": 0,
+    "projection_dropout": 0
+  },
+  "flow": {
+    "noise_scale": 0.3,
+    "time_distribution": "lognormal",
+    "p_mean": -2.5,
+    "p_std": 1,
+    "t_eps": 0.02
+  },
+  "solver": {
+    "nodes": 100,
+    "method": "heun"
+  },
+  "training": {
+    "seed": 42,
+    "batch_size": 32,
+    "micro_batch_size": 4,
+    "learning_rate": 0.0001,
+    "min_lr": 0.000001,
+    "warmup_updates": 0,
+    "betas": [
+      0.9,
+      0.95
+    ],
+    "optimizer_eps": 1e-8,
+    "weight_decay": 0,
+    "ema_decays": [
+      0.9999,
+      0.9996
+    ],
+    "ema_sampling": 1,
+    "precision": "bf16"
+  },
+  "overfit": {
+    "pairs": 4,
+    "updates": 40,
+    "eval_every": 10
+  },
+  "pilot": {
+    "updates": 675,
+    "eval_every": 225,
+    "validation_pairs": 32,
+    "candidates": [
+      {
+        "id": "cli",
+        "flow": {}
+      },
+      {
+        "id": "unit",
+        "flow": {
+          "noise_scale": 1
+        }
+      },
+      {
+        "id": "uniform",
+        "flow": {
+          "time_distribution": "uniform"
+        }
+      }
+    ]
+  }
+}
