@@ -5,7 +5,9 @@
 ## Operational requirements
 
 - The local host has the paired index, audio and subject 1. Training requires the verified complete subject 1–4 EEG archives and subject 5 for validation. Final evaluation additionally requires subject 6. The launcher checks sizes and SHA-256 values. It never fills an absent split with other subjects.
-- CUDA BF16, available accelerator memory, pod filesystem capacity, runtime and full-run restart behavior remain unverified on RunPod. The formal target is a 32 GB RTX 5090 as in paper §3.2. The script reports device memory without promising that any specific device will fit. Allow at least 13 GiB free on persistent storage for the initial rolling save and replacement, plus independent space for missing data or metric caches.
+- CUDA BF16, available accelerator memory, Pod filesystem capacity, runtime and full-run restart behavior remain unverified on RunPod. The formal target is a 32 GB RTX 5090 as in paper §3.2. Allow at least 15 GiB free for rolling replacement, logs and exact predictions, plus separate space for missing archives and metric caches. The supervised workflow requires all six subjects and working evaluation dependencies before starting.
+- No existing Pod connection, approved per-invocation cap or configured rate was available for this audit. Follow the [execution guide](FINAL_EXECUTION_GUIDE.md) for the independent controller and provider deadline. No termination, stop, launch or volume operation is implemented by that controller.
+- V7 remains independently runnable for its recorded diagnostics. Approval of a formal route alone leaves the exact training configuration unresolved. Supply the actual final V7 specification or commit before implementing that route. Neither the V7 CLI example nor an unpromoted pilot arm establishes it.
 - The full 400 epochs and the 5,400-example held-out evaluation have not run. The existing checkpoints cannot be passed as V8 initial weights.
 
 ## Evidence still missing

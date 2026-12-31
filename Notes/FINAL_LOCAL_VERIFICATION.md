@@ -1,6 +1,18 @@
 # V8 local verification · 2026-12-30
 
-**Final regression run — 96 passed, 0 failures, 0 errors, 0 skipped in 287.527 seconds.** The suite covered 33 V1–V6 tests, 23 original V7 tests, 10 V7 pilot tests, 9 V7 diagnostics tests, 7 pinned reference comparisons and 14 V8 tests. The separate V7 reference solver comparison had zero maximum absolute error in all 199 states and predictions and the returned waveform. That comparison does not assert V8 numerical identity with the reference. Ruff checks, formatting checks, Bash syntax checks and local documentation links passed.
+## Deployment regression after remediation
+
+**108 passed, 0 failures, 0 errors, 0 skipped in 181.106 s.** The reproduction commands below use the original reference path and genuine pilot archive. The original 96 cases and 12 new [deployment tests](../Tests/test_execution.py) all ran. The official V7 solver comparison again had maximum absolute difference zero for all 199 inputs, 199 predictions and both final tensors. No V8 GPU equivalence follows from V7 parity.
+
+- Independent restricted loading confirmed the official digest and model-only payload. The paired index, model count, dropout mask, overfit digests, pilot inputs and recorded promotion decision were checked directly. Local read-only CPU preflight returned 2, including missing subjects 2–6, as expected.
+- The initial sandboxed ARM PyTorch import aborted. CPU commands used the existing environment outside that sandbox. An initial 96-test run found two errors in the new receipt path construction. Converting the staging string to a Path fixed both. A focused rerun passed all 14 V8 cases. The complete rerun above supersedes that failed attempt. The tiny VGGish fixture can yield a singular covariance warning. This is a backend plumbing check.
+- Actual local tests cover a damaged checkpoint rejected before deserialization, schedule and resume regression, independent output roots and config hashes, low-amplitude warnings, resource accounting, CLI refusal and duplicate detection. The failure tests simulated worker exits, missing imports, an expired deadline, interrupted export and transfer damage. The automated completion fixture exercises 270,000 simulated log rows, an artificial evaluation report and a reduced sample file. No training or metric result is inferred from that fixture. Separate real VGGish and DNSMOS tests ran.
+- The provider adapter received mocked HTTP responses only. It sent only GET requests to the mock and accepted only EXITED as confirmed shutdown. A local rsync file-list copy and byte comparison passed. SSH retrieval was simulated, with verified repeated handoff producing one signal. No live quota, billing, CUDA memory, mounted storage, authenticated transfer, provider state change or shutdown was tested.
+- A copy of the test output and file inventory is retained locally under `outputs/execution_checks/7d2e1b0_deployment/`. Logs and absolute local file paths are excluded from the Git commit.
+
+## Original freeze
+
+**Original regression run — 96 passed, 0 failures, 0 errors, 0 skipped in 287.527 seconds.** The suite covered 33 V1–V6 tests, 23 original V7 tests, 10 V7 pilot tests, 9 V7 diagnostics tests, 7 pinned reference comparisons and 14 V8 tests. The separate V7 reference solver comparison had zero maximum absolute error in all 199 states and predictions and the returned waveform. That comparison does not assert V8 numerical identity with the reference. Ruff checks, formatting checks, Bash syntax checks and local documentation links passed.
 
 **CPU only.** Local Python 3.12.14, PyTorch 2.16.0, four threads, CUDA hidden. No paid job, formal training, hyperparameter search or subject-6 evaluation ran. All optimizer steps in this verification used reduced synthetic fixtures in temporary directories.
 

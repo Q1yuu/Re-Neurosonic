@@ -4,8 +4,10 @@ import argparse
 from collections import defaultdict
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 
 GIB = 1024**3
 SUFFIXES = {".pt", ".pth", ".ckpt", ".safetensors"}
@@ -152,13 +154,151 @@ def inventory(root, hash_duplicates=False):
     )
 
 
+def classify(path):
+    """Conservative file-level inventory. No removal recommendation for unique research artifacts."""
+    if path.name == "all_subjects_pairs.npz":
+        return "pairing index", "V7, V8 and evaluation", "restore pinned data"
+    if "datasets" in path.parts:
+        return "dataset or provenance", "input and split verification", "restore pinned data"
+    if path.name == "checkpoint-last.pth" or "neurosonic_cine" in path.parts:
+        return "official release", "reference diagnostics", "restore pinned release"
+    if "DNSMOS" in path.parts or "vggish" in str(path).lower():
+        return "evaluation asset", "FAD or DNSMOS", "restore exact backend revision"
+    if path.name == "latest.pt":
+        return "resume anchor", "optimizer, EMA and RNG recovery", "no exact regeneration guarantee"
+    if path.suffix in SUFFIXES and path.name not in OUTPUT_TENSORS:
+        role = (
+            "selected checkpoint"
+            if path.stem.startswith(("best", "final"))
+            else "historical checkpoint"
+        )
+        return role, "replay and experiment provenance", "no exact regeneration guarantee"
+    if "__pycache__" in path.parts or ".ruff_cache" in path.parts or path.suffix == ".pyc":
+        return "regenerable cache", "Python or lint tool", "yes, rerun matching tool"
+    if any(part.startswith((".v8-", ".publishing-")) for part in path.parts):
+        return "staging file", "check active writer and saved state", "unknown"
+    if path.name in OUTPUT_TENSORS or path.name == "generated.f32":
+        return (
+            "generated or reference tensor",
+            "evaluation evidence",
+            "only with matching inputs and runtime",
+        )
+    if any(p in path.parts for p in ("outputs", "Results", "logs")):
+        return "experiment record", "audit trail", "no"
+    return "other retained file", "unclassified or source", "unknown"
+
+
+def volume_inventory(root, includes=(), hash_duplicates=False):
+    root = Path(root).resolve(strict=True)
+    rows, groups, seen, warnings = [], defaultdict(list), set(), []
+    usage = shutil.disk_usage(root)
+
+    def files(area):
+        if area.is_file():
+            yield area
+            return
+        if not area.is_dir() or area.is_symlink():
+            warnings.append(f"Missing or linked inventory root: {area}")
+            return
+        for location, dirs, names in os.walk(
+            area, followlinks=False, onerror=lambda err: warnings.append(str(err))
+        ):
+            dirs[:] = sorted(
+                d
+                for d in dirs
+                if d not in {".ssh", ".git", ".aws", ".gnupg", ".config", ".kube"}
+                and not (Path(location) / d).is_symlink()
+            )
+            for name in sorted(names):
+                if not name.startswith(".env") and not name.endswith((".pem", ".key")):
+                    yield Path(location) / name
+
+    for area in (root, *includes):
+        for path in files(Path(area).absolute()):
+            if path in seen or path.is_symlink() or not path.is_file():
+                continue
+            seen.add(path)
+            try:
+                st = path.stat()
+                purpose, depends, regenerate = classify(path)
+                row = dict(
+                    path=str(path),
+                    bytes=st.st_size,
+                    allocated_bytes=st.st_blocks * 512,
+                    links=st.st_nlink,
+                    device=st.st_dev,
+                    inode=st.st_ino,
+                    purpose=purpose,
+                    dependencies=depends,
+                    regeneration=regenerate,
+                    action="KEEP" if purpose != "regenerable cache" else "REVIEW_CACHE",
+                )
+                rows.append(row)
+                groups[st.st_size].append(row)
+            except OSError as e:
+                warnings.append(str(e))
+    if hash_duplicates:
+        for size, group in groups.items():
+            if not size or len(group) < 2:
+                continue
+            keep = {}
+            for row in sorted(group, key=lambda r: r["action"] != "KEEP"):
+                try:
+                    with Path(row["path"]).open("rb") as stream:
+                        before = os.fstat(stream.fileno())
+                        sha = hashlib.file_digest(stream, "sha256").hexdigest()
+                        after = os.fstat(stream.fileno())
+                    if before.st_mtime_ns != after.st_mtime_ns or after.st_size != size:
+                        warnings.append("Changed during hashing: " + row["path"])
+                        continue
+                    row["sha256"] = sha
+                    first = keep.setdefault(sha, row)
+                    if row is not first:
+                        row["identical_to"] = first["path"]
+                        row["same_inode"] = (row["device"], row["inode"]) == (
+                            first["device"],
+                            first["inode"],
+                        )
+                except OSError as e:
+                    warnings.append(str(e))
+    return dict(
+        root=str(root),
+        capacity_bytes=usage.total,
+        used_bytes=usage.used,
+        free_bytes=usage.free,
+        used_gib=usage.used / GIB,
+        free_gib=usage.free / GIB,
+        capacity_gib=usage.total / GIB,
+        projected_v8_peak_gib=usage.used / GIB + 15,
+        duplicate_hashing=hash_duplicates,
+        deleted_files=0,
+        warnings=warnings,
+        files=rows,
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument(
+        "--volume", action="store_true", help="Full volume inventory including data and caches"
+    )
+    parser.add_argument(
+        "--include",
+        action="append",
+        type=Path,
+        default=[],
+        help="Additional asset directory or file",
+    )
     parser.add_argument(
         "--hash-duplicates",
         action="store_true",
         help="Stream SHA-256 only for equal-sized files. May read many GiB.",
     )
     args = parser.parse_args()
-    print(json.dumps(inventory(args.root, args.hash_duplicates), indent=2))
+    report = (
+        volume_inventory(args.root, args.include, args.hash_duplicates)
+        if args.volume
+        else inventory(args.root, args.hash_duplicates)
+    )
+    print(json.dumps(report, indent=2))

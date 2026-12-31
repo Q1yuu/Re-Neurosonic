@@ -170,6 +170,19 @@ def restore_rng(state, device):
         torch.cuda.set_rng_state(state["cuda"], device)
 
 
+def fingerprint(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def save_latest(folder, state):
     """Atomic replacement is restricted to the current V8 run's own latest.pt."""
     if (
@@ -184,7 +197,18 @@ def save_latest(folder, state):
             torch.save(state, tmp)
             tmp.flush()
             os.fsync(tmp.fileno())
+        # Commit a content-addressed receipt first. A crash on either side of
+        # replace leaves a valid receipt for the current latest.pt.
+        digest = fingerprint(pending)
+        receipt = Path(staging) / f"snapshot-{digest}.json"
+        with receipt.open("x") as out:
+            json.dump(dict(run_id=state["run_id"], epoch=state["epoch"], sha256=digest), out)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(receipt, folder / receipt.name)
+        sync_directory(folder)
         os.replace(pending, folder / "latest.pt")
+        sync_directory(folder)
 
 
 def load_state(folder, c, *, complete=False):
@@ -197,15 +221,25 @@ def load_state(folder, c, *, complete=False):
         or json.loads((folder / "config.json").read_text()) != c
     ):
         raise ValueError("Expected a fresh run with the frozen configuration")
+    digest = fingerprint(folder / "latest.pt")
+    receipt = folder / f"snapshot-{digest}.json"
+    if not receipt.is_file() or receipt.is_symlink():
+        raise ValueError("Missing snapshot receipt or checkpoint checksum mismatch")
+    proof = json.loads(receipt.read_text())
     state = torch.load(folder / "latest.pt", weights_only=True, map_location="cpu", mmap=True)
     if (
-        state.get("format") != FORMAT
+        proof != dict(run_id=meta["run_id"], epoch=state["epoch"], sha256=digest)
+        or state.get("format") != FORMAT
         or state.get("run_id") != meta["run_id"]
         or state["config"] != c
         or state["index_hash"] != INDEX_HASH
         or not 1 <= state["epoch"] <= c["training"]["epochs"]
         or state["step"] != state["epoch"] * state["steps_per_epoch"]
         or len(state["history"]) != state["epoch"]
+        or any(
+            row["epoch"] != i or row["step"] != i * state["steps_per_epoch"]
+            for i, row in enumerate(state["history"], 1)
+        )
         or (complete and state["epoch"] != c["training"]["epochs"])
     ):
         raise ValueError("Incompatible or incomplete V8 snapshot")
@@ -225,9 +259,10 @@ def loader(data, t, epoch, training):
 
 
 @torch.no_grad()
-def validate(net, flow, averages, val, t, device):
+def validate(net, flow, averages, val, t, device, *, measures=None):
     """Fixed corruption, all validation clips. Never controls checkpoint choice."""
     total = 0.0
+    energy = torch.zeros(2, device=device, dtype=torch.float64)
     with torch.random.fork_rng(
         devices=[torch.cuda.current_device()] if device.type == "cuda" else []
     ):
@@ -242,14 +277,32 @@ def validate(net, flow, averages, val, t, device):
                     dtype=torch.bfloat16,
                     enabled=device.type == "cuda" and t["precision"] == "bf16",
                 ):
-                    loss = flow.loss(net, eeg.to(device), x.to(device))
+                    loss, detail = flow.loss(net, eeg.to(device), x.to(device), details=True)
+                energy[0] += detail["prediction"].float().square().sum()
+                energy[1] += x.to(device).float().square().sum()
                 total += loss.item() * len(eeg)
     if not math.isfinite(total) or not len(val):
         raise FloatingPointError("Invalid validation loss")
+    if measures is not None:
+        output, target = energy.tolist()
+        measures["validation_corrupted_input_rms_ratio"] = (
+            math.sqrt(output / target) if target else None
+        )
     return total / len(val)
 
 
-def train(c, training, validation, folder, device, *, resume=False, until_epoch=None):
+def train(
+    c,
+    training,
+    validation,
+    folder,
+    device,
+    *,
+    resume=False,
+    until_epoch=None,
+    progress=None,
+    prepared=False,
+):
     """Internal until_epoch allows a reduced synthetic interruption test. CLI has no budget override."""
     t = c["training"]
     epochs = t["epochs"]
@@ -264,7 +317,7 @@ def train(c, training, validation, folder, device, *, resume=False, until_epoch=
     per_epoch = len(training) // t["batch_size"]
     if c["experiment_name"] == "cinebrain_final" and (per_epoch != 675 or len(validation) != 5400):
         raise ValueError("Formal run requires the complete training and validation partitions")
-    if not resume:
+    if not resume and not prepared:
         folder.mkdir(parents=True, exist_ok=False)
     with exclusive(folder):
         seed_everything(t["seed"])
@@ -333,6 +386,14 @@ def train(c, training, validation, folder, device, *, resume=False, until_epoch=
                     print(
                         json.dumps(dict(epoch=epoch, **row), allow_nan=False), file=log, flush=True
                     )
+                    if progress and (step % 25 == 0 or i + 1 == per_epoch):
+                        progress(
+                            "training",
+                            step + 1,
+                            epochs * per_epoch,
+                            loss=row["loss"],
+                            eeg_grad_norm=row["eeg_grad_norm"],
+                        )
                 record = dict(
                     epoch=epoch,
                     step=epoch * per_epoch,
@@ -342,8 +403,15 @@ def train(c, training, validation, folder, device, *, resume=False, until_epoch=
                 )
                 if epoch % t["validation_epochs"] == 0 or epoch == epochs:
                     record["validation_ema1_l1"] = validate(
-                        net, flow, averages, validation, t, device
+                        net, flow, averages, validation, t, device, measures=record
                     )
+                    if progress:
+                        progress(
+                            "training",
+                            record["step"],
+                            epochs * per_epoch,
+                            corrupted_rms_ratio=record["validation_corrupted_input_rms_ratio"],
+                        )
                 history.append(record)
                 print(json.dumps(record, allow_nan=False), file=elog, flush=True)
                 print(record, flush=True)

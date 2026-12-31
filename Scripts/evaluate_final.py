@@ -47,10 +47,8 @@ def main():
     if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", args.name):
         p.error("Use a new simple evaluation name")
     device = torch.device(args.device)
-    if device.type == "cuda" and (
-        not torch.cuda.is_available() or not torch.cuda.is_bf16_supported()
-    ):
-        raise RuntimeError("CUDA BF16 unavailable")
+    if device.type == "cuda":
+        p.error("Use runpod_final.sh finish RUN PERMIT for budgeted CUDA evaluation")
     c = load_final()
     folder = directory(c, args.run)
     if (folder / "evaluation").is_symlink():

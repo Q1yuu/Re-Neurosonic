@@ -1,17 +1,40 @@
-# V8 formal execution guide
+# Formal execution and handoff
 
-The only production configuration is [cinebrain_final.json](../Configs/cinebrain_final.json). No pilot, validation search or released initialization is required. The run name below is `formal_01`. Use the existing single-GPU training environment, Python 3.11 or later, PyTorch with CUDA BF16 and `torch.nn.utils.get_total_norm`, and the existing CineBrain files. Keep all commands in the checkout root.
+**No run is launched by preflight.** This checkout can supervise the frozen [V8 configuration](../Configs/cinebrain_final.json) from `7d2e1b0`. It preserves V7 separately. The [action report](FINAL_REPRODUCTION_CHANGE_LOG.md) gives the scientific and operational limits. The six-metric, inclusive symmetric ±5% rule still requires independently matched paper scoring.
 
-## 1. Transfer the committed branch
+## 1. Confirm the route
 
-On the development machine, when ready to publish the local commits to the existing project remote, run the following.
+**V7 formal training is blocked.** No final configuration or training command is present. The only recovered configuration explicitly describes bounded experiments. `bash Scripts/runpod_final.sh v7` returns 2. Do not run a new pilot, promote an arm, borrow V8 settings or initialize from the public export. Supply the actual approved freeze, training budget, selection rule and evaluation binding to unlock a separate formal route. These are independent V7 CPU verification commands on the development machine.
 
 ~~~bash
 cd /Users/chenqiyu/Desktop/Research/Re-Neurosonic
-git push -u origin feature/neurosonic-final-reproduction-v8
+export PATH="/opt/anaconda3/envs/neurosonic/bin:$PATH"
+export NEUROSONIC_PILOT_RECORDS="$HOME/Downloads/v7_pilot01_records.tar.gz"
+export NEUROSONIC_REF=/private/tmp/neurosonic-stage02.lFlipJ/ref
+export NEUROSONIC_CINE=/private/tmp/neurosonic-stage02.lFlipJ/checkpoint-last.pth
+CUDA_VISIBLE_DEVICES="" python -B -m unittest Tests.test_v7_reference Tests.test_v7_diagnostics -v
+CUDA_VISIBLE_DEVICES="" python -B -m Scripts.analyze_v7_pilot --records "$NEUROSONIC_PILOT_RECORDS" --out "outputs/cinebrain_v7/replay_$(date +%s)"
 ~~~
 
-On RunPod, use the same checkout and training environment that handled V7. No checkout reset or cleanup is needed. Stop and preserve any local files if Git reports a conflict.
+The temporary reference paths are local to this verification. Use [pinned provenance](REFERENCE_PROVENANCE.md) if they expire. No paid V7 command is authorized by this guide.
+
+## 2. Prepare V8 on an existing Pod
+
+On the controller, use Python 3.11+, SSH and rsync. Publish the local commit only when ready to share it with the project remote. Define `HOST` as the configured direct SSH alias with noninteractive access, `POD` as its exact provider ID, and `RUN` as a new simple name. Keep the same variables in this shell throughout. The read-only RunPod key belongs in the external controller's secret environment as `RUNPOD_API_KEY`. Never paste it into the permit, command line, logs or Pod. The commands use the [RunPod v2 Get a Pod endpoint](https://docs.runpod.io/api-reference-v2/pods/get-a-pod) only.
+
+~~~bash
+set -euo pipefail
+cd /Users/chenqiyu/Desktop/Research/Re-Neurosonic
+git push -u origin feature/neurosonic-final-reproduction-v8
+read -r -p "Existing Pod SSH alias: " HOST
+read -r -p "Existing Pod ID: " POD
+RUN=formal_01
+CONTROL="$HOME/NeuroSonic-handoff"
+mkdir -p "$CONTROL"
+python3 -B -m Scripts.final_control provider "$POD"
+~~~
+
+On the Pod use the existing training environment, Python 3.11+, CUDA BF16 PyTorch with `torch.nn.utils.get_total_norm`, matching TorchAudio, `requirements-eval.txt` (includes training dependencies), rsync and nvidia-smi. Use one persistent mounted `/workspace` for the checkout, archives and outputs. Verify the mount in the provider console too. A mount check alone cannot attest to durability. Preserve conflicting local changes if Git refuses to fast-forward.
 
 ~~~bash
 set -euo pipefail
@@ -21,75 +44,85 @@ git switch feature/neurosonic-final-reproduction-v8
 git pull --ff-only origin feature/neurosonic-final-reproduction-v8
 git rev-parse HEAD
 git status --short
-python -c 'import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.is_bf16_supported())'
-~~~
-
-The existing environment needs the dependencies in `requirements-train.txt`. For evaluation it also needs `requirements-eval.txt` and a compatible TorchAudio installation. Keep the existing CUDA build. The formal preflight reads the paired NPZ under `datasets/cinebrain/eeg_audio_paired` and verifies the audio and EEG TARs under `datasets/cinebrain/{audio,eeg}`. Missing test data is listed separately from training readiness.
-
-## 2. Read-only training preflight
-
-~~~bash
-cd /workspace/Re-Neurosonic
+df -h /workspace
+command -v rsync
+test -n "${RUNPOD_POD_ID:-}"
+CUDA_VISIBLE_DEVICES="" python -B -m Scripts.evaluate_final --check-backends
 bash Scripts/runpod_final.sh preflight formal_01
 ~~~
 
-Expected output includes `ready=true`, `archives_hashed=true`, 400 epochs, 270,000 updates, batch 32, microbatch 4 and the [frozen SHA-256](FINAL_PARAMETER_REGISTRY.md). Reading the archive hashes can take time. The formal launch repeats this check. Exit 2 means a prerequisite failed. The preflight cannot establish runtime peak GPU memory. Subject 6 must be available for final evaluation even if training readiness is true.
+If caches are missing, the separate, explicit `CUDA_VISIBLE_DEVICES="" python -B -m Scripts.evaluate_final --prepare-backends` command permits library downloads. Then recheck. Preflight performs no training or result writes. It checks CUDA, storage, imports, WAV and ONNX support, scorer weight hashes, architecture, paired index, audio and **all six EEG archives**. The supervisor repeats checks before execution. Require `ready=true` and matching local and remote Git revisions. Missing subjects, backend failures or wrong hashes block execution. Preflight cannot establish peak VRAM.
 
-## 3. Formal launch
+### Persistent inventory
 
-Only this explicit command starts the fresh 400-epoch run.
+Run from the controller. This reads the already mounted volume without staging a second copy on it. Duplicate candidates are matched by SHA-256. Large equal-sized archives may take time. No removal action is implemented. Do not run while the volume is changing. Inspect warnings, cache paths, symlinks and the provider's allocated quota separately. Hidden credential directories, Git objects and links are excluded. Include any out-of-tree official release path via another `--include` if applicable.
+
+~~~bash
+ssh "$HOST" 'cd /workspace/Re-Neurosonic && python -B -m Scripts.v7_checkpoint_inventory --volume --root /workspace --include "${TORCH_HOME:-$HOME/.cache/torch}/hub" --include "$HOME/.torchmetrics/DNSMOS" --hash-duplicates' > "$CONTROL/inventory-$(date +%s).json"
+~~~
+
+The full snapshot contains raw and two EMA branches and two AdamW moments. One copy uses approximately 5.83 GiB plus metadata. Replacement briefly holds two. Normalized predictions take 1,382,400,000 bytes (1.287 GiB). The persistent export indexes files in place. Allow **15 GiB free for fresh execution**, 9 GiB for resume and 4 GiB for evaluation recovery, plus absent archives or caches. Additional attempts can leave partial files. Measure again before each launch. No V7 quota is inferred from pilot checkpoints.
+
+## 3. Explicitly authorize one invocation
+
+Only after a successful preflight, confirm the existing Pod's rate and manually configured provider stop time. The controller requires an unlocked RUNNING Pod, a future `stopAt`, and a positive finite per-invocation compute cap. The full remaining scheduled compute window must fit the cap at `cost` USD/hour. This fallback bounds exposure even if the supervisor fails. It operates independently of export and may interrupt a run, so leave ample headroom for export and retrieval. Storage, network, prior idle time and rate changes are excluded. The supervisor never schedules, starts, stops or terminates a Pod.
+
+On the external controller, set the action once and issue the explicit permit. The permit is a trusted local approval record tied to the Pod, run, revision, mode and time window. Protect it like any operator instruction. It is not cryptographically authenticated. Recheck the provider if the rate or schedule changes. Use a fresh permit and budget approval for each invocation.
+
+~~~bash
+MODE=train
+read -r -p "Approved compute cap in USD for this invocation: " CAP
+PERMIT="$CONTROL/$RUN-$MODE-$(date +%s).json"
+python3 -B -m Scripts.final_control permit "$POD" "$MODE" "$RUN" --approve-usd "$CAP" --out "$PERMIT"
+REMOTE_PERMIT="/workspace/$(basename "$PERMIT")"
+scp "$PERMIT" "$HOST:$REMOTE_PERMIT"
+printf 'On the Pod run: bash Scripts/runpod_final.sh %s %s %s\n' "$MODE" "$RUN" "$REMOTE_PERMIT"
+~~~
+
+Run the printed command **once** from `/workspace/Re-Neurosonic` in a persistent terminal with the Pod environment active. Alternatively, from that same controller shell, if the remote noninteractive login already resolves the correct Python and Pod ID, this equivalent command uses tmux on the Pod.
+
+~~~bash
+ssh "$HOST" "cd /workspace/Re-Neurosonic && tmux new-session -d -s '$RUN-$MODE' 'bash Scripts/runpod_final.sh $MODE $RUN $REMOTE_PERMIT'"
+~~~
+
+Only the explicit `train` invocation starts fresh. The worker trains 400 epochs, validates corrupted-input EMA1 velocity L1 on all of subject 5 every 40 epochs, and evaluates epoch 400 EMA1 once on subject 6. The validation RMS ratio measures the predicted clean state given a corrupted target. It does not establish free-generation quality. Measured generation RMS, MAE, zero counts and the six quality metrics come from the separate final evaluation. Output warnings below 1% RMS recovery or at zero EEG gradient are advisory, including at initialization. They never select checkpoints or stop training.
+
+## 4. Monitor, retrieve and verify
+
+On the Pod, after startup, inspect the run.
 
 ~~~bash
 cd /workspace/Re-Neurosonic
-bash Scripts/runpod_final.sh train formal_01
+dir=outputs/cinebrain_final/formal_01
+cat "$dir/status.json"
+tail -n 2 "$dir"/telemetry-*.jsonl "$dir"/updates-*.jsonl
+find "$dir" -maxdepth 1 -name 'alerts-*.jsonl' -exec tail -n 4 {} \;
+tail -n 6 "$dir"/console-*.log
 ~~~
 
-This invokes `python -B -u -m Scripts.train_final --run formal_01 --device cuda --execute --verify-archives` and tees to a new persistent console log. No release weight path or general initialization override exists. Monitor the run from another terminal using the following.
+Status is refreshed about every 30 seconds. Training reports examples/second and optimizer updates/second. Evaluation reports clips/second. ETA and remaining compute cost are phase-specific, based on live observations since the phase's first sample. Monitor disk and GPU counters, last update age and budget separately. At the budget deadline the supervisor can interrupt only its own worker, with a 60-second margin before scheduled provider stop. Nonfinite values, OOM, generic process failures or incomplete exports produce no readiness signal. Abrupt host loss may leave stale status.
+
+On the controller, after the first status record for this permit, the following command polls, prints telemetry and warnings, then downloads manifest-listed files through rsync, checks hashes on the independent copy and writes one idempotent `READY_TO_STOP` record to the local controller inbox. Omit `--wait` to retrieve an existing completed run immediately. It never sends an instruction to the provider. The external stop controller or operator must consume this event separately. An interrupted transfer is retryable. Existing destination files are preserved. Use a fresh destination if a file is damaged.
 
 ~~~bash
-cd /workspace/Re-Neurosonic
-run=outputs/cinebrain_final/formal_01
-tail -n 2 "$run"/updates-*.jsonl
-tail -n 2 "$run"/epochs-*.jsonl
-ls -lh "$run"
+python3 -B -m Scripts.final_control collect "$HOST" "$PERMIT" "$CONTROL/results" --inbox "$CONTROL/inbox" --wait
+COPY="$CONTROL/results/$RUN"
+python3 -B -m Scripts.final_control verify "$COPY"
+RUN_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["run_id"])' "$COPY/completion.json")
+EVAL=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["evaluation"])' "$COPY/completion.json")
+cat "$COPY/evaluation/$EVAL/acceptance.json"
 ~~~
 
-### Restart only after interruption
+After a separately managed stop, query the actual provider state from the external controller. Exit 0 requires the matching Pod's status to be `EXITED`. Running, errors, missing credentials, a deleted Pod or an unavailable API cannot confirm shutdown.
 
 ~~~bash
-cd /workspace/Re-Neurosonic
-bash Scripts/runpod_final.sh resume formal_01
+python3 -B -m Scripts.final_control confirm "$CONTROL/inbox/$RUN_ID.json"
 ~~~
 
-- `latest.pt` contains raw weights, both EMA tracks, both AdamW moments, completed epoch and optimizer step, RNG states, config, run identity and committed epoch history. The schedule follows the restored step. Sampler order is reconstructed by epoch. A matching V8 checkpoint and run manifest are required. Concurrent writers are excluded by a run lock.
-- The first commit is after epoch 1, then after epochs 20, 40, …, 400. An interruption may require replay since the last committed epoch. Earlier segment logs remain available. Use the session IDs in the checkpoint history or final `history.json` to identify canonical epochs. If there is no committed epoch, preserve the incomplete folder and start a fresh run with a new name.
-- Only this run's `latest.pt` is replaced, atomically. At FP32, five state-sized tensors per parameter require about 5.83 GiB plus metadata. A staged replacement temporarily needs another 5.83 GiB. Reserve 13 GiB free initially or 7 GiB additional free on resume. The reported 153 GiB prior usage is separate. No previous experiment is pruned.
-- Validation uses the entire subject-5 split at the fixed cadence. The final checkpoint is selected by epoch, independently of validation scores. The trainer does not launch the test evaluation.
+The independent copy includes the final resumable checkpoint, immutable session logs, approvals, revision, runtime, preflight, diagnostics, ordered raw scores, inference timings, PSD, backend identities and `generated.f32`. Read the latter as little-endian float32 reshaped to (5400, 64000) at 16 kHz, in report order. The current acceptance file must report **BLOCKED** because historical protocol parity is unresolved. This does not invalidate a complete export.
 
-## 4. Final evaluation
+## 5. Recovery only
 
-In a compatible evaluation environment on the pod, prepare caches only if missing. The optional preparation command permits downloads by the installed metric libraries. No NeuroSonic release weights are required. Verify the digests before evaluation.
+For interrupted training run `bash Scripts/runpod_final.sh preflight-resume formal_01` on the Pod. For epoch 400 reached but scoring or export interrupted, use `bash Scripts/runpod_final.sh preflight-finish formal_01`. Repeat section 3 with `MODE=resume` or `MODE=finish` respectively. A finish invocation evaluates into a fresh ID without optimizer updates. No automatic relaunch occurs.
 
-~~~bash
-cd /workspace/Re-Neurosonic
-CUDA_VISIBLE_DEVICES="" python -B -m Scripts.evaluate_final --prepare-backends
-CUDA_VISIBLE_DEVICES="" python -B -m Scripts.evaluate_final --check-backends
-~~~
-
-Use `--check-backends` alone with existing caches. If dependencies are missing, install `requirements-eval.txt` in the evaluation environment. The pinned local backend versions are listed in [verification](FINAL_LOCAL_VERIFICATION.md). Run the following once the final epoch is committed.
-
-~~~bash
-cd /workspace/Re-Neurosonic
-python -B -u -m Scripts.evaluate_final --run formal_01 --device cuda --name test_01
-~~~
-
-This checks the complete subject-6 archive, uses EMA1 and all ordered pairs, then writes `metadata.json`, `config.json`, `psd.json` and `report.json` under `outputs/cinebrain_final/formal_01/evaluation/test_01/`. An existing evaluation directory is never overwritten. Each fresh evaluation requires a new name. CPU execution is supported by `--device cpu` for verification, with different timing and FP32 arithmetic.
-
-## 5. Acceptance
-
-~~~bash
-cd /workspace/Re-Neurosonic
-python -B -m Scripts.accept_final outputs/cinebrain_final/formal_01/evaluation/test_01/report.json
-~~~
-
-The script prints the six signed relative errors, numeric band comparisons and evidence status. Exit codes are 0 for a verified pass, 1 for a verified miss and 2 for blocked. Under the current unverified historical protocol the expected status is `BLOCKED` with `accepted=null`. A numerical match does not remove that requirement. See [remaining blockers](FINAL_REMAINING_BLOCKERS.md). Do not tune on subject 6 or weaken the symmetric ±5% criterion.
+Resume verifies the rolling checkpoint receipt before restricted loading, original run identity, revision, split index, model/EMA membership, optimizer steps and epoch history. Snapshots commit after epoch 1 and every 20 epochs. Work after the last committed epoch may need replay. If no first snapshot was committed, preserve all files. A fresh start requires a new name and approval. Pre-supervisor snapshots without receipts require separate review. An existing completed export cannot be overwritten. Reuse the same GPU and library environment for the best replay fidelity. Bitwise CUDA replay remains unverified.

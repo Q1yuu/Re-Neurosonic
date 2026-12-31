@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+import os
 from importlib.metadata import version
 from pathlib import Path
 import time
@@ -120,7 +121,7 @@ def synchronize(device):
 
 
 @torch.no_grad()
-def score(net, data, c, device, encoder, *, warmup=True):
+def score(net, data, c, device, encoder, *, warmup=True, samples=None, progress=None):
     """One ordered matched pass. Brain signals and unit draws are the only generator inputs."""
     if net.training or list(data.subject_ids) != c["dataset"]["test_subjects"] or len(data) == 0:
         raise ValueError("Expected the held-out evaluation dataset and eval mode")
@@ -161,9 +162,14 @@ def score(net, data, c, device, encoder, *, warmup=True):
         pred = wave.cpu()
         if pred.shape != ref.shape or not pred.isfinite().all():
             raise ValueError("Invalid clean waveform")
+        if samples is not None:
+            samples.write(pred.contiguous().numpy().astype("<f4", copy=False).tobytes())
         # A target-derived gain can only invert the reference. It never touches the prediction.
         raw = restore_reference(ref, gain)
         values = dict(
+            output_rms=pred.square().mean(-1).sqrt(),
+            target_rms=ref.square().mean(-1).sqrt(),
+            mae=(pred - ref).abs().mean(-1),
             lsd=log_spectral_distance(pred, ref, **spectral),
             sc=spectral_convergence(pred, ref, **spectral),
             source_gain=gain,
@@ -195,6 +201,15 @@ def score(net, data, c, device, encoder, *, warmup=True):
                     **{k: v[i].item() for k, v in values.items()},
                 )
             )
+        if progress:
+            target = values["target_rms"].mean().item()
+            progress(
+                "evaluation",
+                len(records),
+                len(data),
+                generated_rms_ratio=values["output_rms"].mean().item() / target if target else None,
+                silent_clips=int((values["output_rms"] == 0).sum()),
+            )
     if len(records) != len(data):
         raise ValueError("Incomplete evaluation")
     stats = {
@@ -219,7 +234,7 @@ def score(net, data, c, device, encoder, *, warmup=True):
     )
 
 
-def evaluate(folder, out, c, device):
+def evaluate(folder, out, c, device, *, progress=None):
     from .final import FinalDataset
     from .final_training import archive_checks
 
@@ -248,7 +263,21 @@ def evaluate(folder, out, c, device):
         protocol_status="BLOCKED",
     )
     write_json(out / "metadata.json", meta)
-    report = score(net, data, c, device, cpu_encoder())
+    # Store the exact normalized predictions, in report order. No quantization
+    # or target-dependent rescaling is introduced into the scoring path.
+    audio_path = out / "generated.f32"
+    with audio_path.open("xb") as audio:
+        report = score(net, data, c, device, cpu_encoder(), samples=audio, progress=progress)
+        audio.flush()
+        os.fsync(audio.fileno())
+    report["samples"] = dict(
+        file=audio_path.name,
+        sha256=sha256(audio_path),
+        dtype="<f4",
+        shape=[len(data), c["model"]["audio_length"]],
+        sample_rate=16000,
+        domain="normalized",
+    )
     write_json(out / "psd.json", report.pop("psd"))
     write_json(out / "report.json", dict(**meta, **report))
     return report["metrics"]
