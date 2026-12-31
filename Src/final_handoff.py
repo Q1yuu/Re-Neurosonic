@@ -10,8 +10,9 @@ import tempfile
 import time
 import uuid
 
+from .final_route import CONFIG as FROZEN, CONFIG_SHA256, EXTRA, KIND, REFERENCE, ROUTE
+
 SAMPLES_BYTES = 5400 * 64000 * 4
-FROZEN = Path(__file__).resolve().parents[1] / "Configs/cinebrain_final.json"
 
 
 def require(condition, message):
@@ -76,7 +77,7 @@ def check_permit(p, run, mode, pod, revision, now):
     )
     require(mode in ("train", "resume", "finish") and p["mode"] == mode, "Wrong action")
     require(
-        p["route"] == "v8" and p["run"] == run and p["revision"] == revision,
+        p["route"] == ROUTE and p["run"] == run and p["revision"] == revision,
         "Wrong run or revision",
     )
     require(pod and p["pod"] == pod and re.fullmatch(r"[\w-]+", pod), "Wrong Pod")
@@ -103,7 +104,7 @@ def issue(pod, run, mode, revision, cap):
         pod=pod["id"],
         run=run,
         mode=mode,
-        route="v8",
+        route=ROUTE,
         revision=revision,
         issued=now,
         stop_at=pod["stop_at"],
@@ -144,6 +145,7 @@ def required(evaluation, checkpoint):
                 "config.json",
                 "psd.json",
                 "generated.f32",
+                *EXTRA,
                 "report.json",
                 "acceptance.json",
             )
@@ -152,6 +154,7 @@ def required(evaluation, checkpoint):
 
 
 def verify_files(folder, manifest):
+    require(manifest["route"] == ROUTE and digest(FROZEN) == CONFIG_SHA256, "Wrong formal identity")
     entries = manifest["files"]
     mandatory = required(manifest["evaluation"], manifest["checkpoint"])
     require(mandatory <= entries.keys(), "Incomplete export")
@@ -184,7 +187,8 @@ def verify_files(folder, manifest):
         require(f"{kind}-{permit_id}.{suffix}" in entries, "Missing final invocation records")
     permit = load(folder / f"permit-{permit_id}.json")
     require(
-        permit["pod"] == manifest["pod"]
+        permit["route"] == ROUTE
+        and permit["pod"] == manifest["pod"]
         and permit["run"] == manifest["run"]
         and permit["id"] == permit_id
         and permit["revision"] == manifest["revision"],
@@ -216,6 +220,20 @@ def verify_files(folder, manifest):
         and report["source"]["sha256"] == manifest["checkpoint"],
         "Wrong evaluation source",
     )
+    if REFERENCE:
+        require(
+            report["kind"] == KIND
+            and report["protocol"] == load(FROZEN)["evaluation"]
+            and manifest["acceptance"]["status"] == "BLOCKED",
+            "Wrong V7 report or protocol status",
+        )
+        for name, (dtype, shape) in EXTRA.items():
+            data = entries[ev + name]
+            require(
+                data["bytes"] == math.prod(shape) * int(dtype[-1])
+                and report["inputs"][name] == dict(dtype=dtype, shape=shape, sha256=data["sha256"]),
+                f"Evaluation artifact mismatch for {name}",
+            )
     audio = entries[ev + "generated.f32"]
     require(
         audio["bytes"] == SAMPLES_BYTES and audio["sha256"] == report["samples"]["sha256"],
@@ -288,7 +306,7 @@ def publish(folder, evaluation, permit, decision):
         files[name] = dict(bytes=path.stat().st_size, sha256=digest(path))
     manifest = dict(
         status="EXPORTED",
-        route="v8",
+        route=ROUTE,
         run=folder.name,
         run_id=src["run_id"],
         pod=permit["pod"],

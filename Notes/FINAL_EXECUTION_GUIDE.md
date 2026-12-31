@@ -1,4 +1,6 @@
-# Formal execution and handoff
+# Historical V8 execution and handoff
+
+**Current V7 instructions are in [V7_FORMAL.md](V7_FORMAL.md).** The configuration block below records the earlier V8 release. Use the shared Controller with the published pin for each route.
 
 **No run is launched by preflight.** This checkout can supervise the frozen [V8 configuration](../Configs/cinebrain_final.json) from `7d2e1b0`. It preserves V7 separately. The [action report](FINAL_REPRODUCTION_CHANGE_LOG.md) gives the scientific and operational limits. The six-metric, inclusive symmetric ±5% rule still requires independently matched paper scoring.
 

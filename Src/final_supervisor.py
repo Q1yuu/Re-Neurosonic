@@ -1,4 +1,4 @@
-"""Single explicitly authorized V8 invocation. Never creates, stops or modifies a Pod."""
+"""Single explicitly authorized formal invocation. Never creates, stops or modifies a Pod."""
 
 import importlib
 from importlib.metadata import version
@@ -13,6 +13,7 @@ import sys
 import time
 import traceback
 
+from .final_route import EXTRA_GIB, INCOMPLETE, ROUTE
 from .final_handoff import atomic, check_permit, load, publish, require
 
 GIB = 2**30
@@ -105,6 +106,13 @@ def inspect_run(c, folder, device, mode, verify=True):
     problems = result["problems"]
     result.update(
         mode=mode,
+        route=ROUTE,
+        flow=c["flow"],
+        solver=c["solver"],
+        residual_norm=c["residual_norm"],
+        dropout=c["dropout"],
+        training=c["training"],
+        evaluation=c["evaluation"],
         revision=get_git_commit(),
         index_sha256=INDEX_HASH,
         persistent_workspace=workspace(folder),
@@ -145,7 +153,7 @@ def inspect_run(c, folder, device, mode, verify=True):
         net = build_model(c)
     result["parameters"] = sum(p.numel() for p in net.parameters())
     if result["parameters"] != 312800832:
-        problems.append("Wrong V8 model size")
+        problems.append("Wrong formal model size")
     if device.type == "cuda":
         if not result["persistent_workspace"]:
             problems.append("Require the checkout and outputs on the mounted /workspace volume")
@@ -186,7 +194,9 @@ def inspect_run(c, folder, device, mode, verify=True):
             problems.append(f"Checkpoint integrity or compatibility failed ({type(exc).__name__})")
     if (folder / "completion.json").exists() or (folder / "evaluation").is_symlink():
         problems.append("Already exported or unsafe evaluation destination")
-    result["required_free_gib"] = 15 if not restart else (4 if mode == "finish" else 9)
+    result["required_free_gib"] = EXTRA_GIB + (
+        15 if not restart else (4 if mode == "finish" else 9)
+    )
     if result["free_gib"] < result["required_free_gib"]:
         problems.append("Insufficient storage reserve for snapshots, export and logs")
     result["ready"] = not problems and verify
@@ -277,7 +287,7 @@ def pipeline(folder, p, mode, device):
 
     c = load_final()
     device = torch.device(device)
-    print("V8", mode, folder.name, p["id"], flush=True)
+    print(ROUTE.upper(), mode, folder.name, p["id"], flush=True)
     progress = Progress(folder, p)
     if mode != "finish":
         train(
@@ -301,7 +311,7 @@ def pipeline(folder, p, mode, device):
     evaluate(folder, out, c, device, progress=progress)
     decision = acceptance(load(out / "report.json"), c)
     require(
-        "Missing complete V8 final-run evidence" not in decision["blockers"],
+        INCOMPLETE not in decision["blockers"],
         "Incomplete formal evaluation",
     )
     atomic(out / "acceptance.json", decision)
@@ -359,7 +369,7 @@ def monitor(proc, folder, p, deadline):
             row["gpus"] = gpu()
         except (OSError, ValueError, subprocess.SubprocessError):
             row["gpu_error"] = True
-        row["peak_additional_reserve_gib"] = (
+        row["peak_additional_reserve_gib"] = EXTRA_GIB + (
             2 if row["phase"] == "evaluation" else (8 if (folder / "latest.pt").exists() else 14)
         )
         if (

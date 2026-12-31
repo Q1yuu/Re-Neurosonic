@@ -4,6 +4,7 @@ import json
 import torch
 
 from Src.final import FinalFlow, build_model, load_final
+from Src.final_route import grid, REFERENCE
 from Src.v7_data import CineV7
 from Src.v7_evaluation import spectral
 
@@ -18,7 +19,7 @@ def main():
     flow = FinalFlow(**c["flow"])
     noise = torch.randn_like(audio)
     loss, detail = flow.loss(net, eeg, audio, times=torch.tensor([0.5]), noise=noise, details=True)
-    torch.testing.assert_close(detail["target"], audio - noise)
+    torch.testing.assert_close(detail["target"], audio - noise * flow.noise_scale)
     torch.testing.assert_close(loss, 2 * audio.abs().mean())
     loss.backward()
     norm = net.model.final_layer.linear.weight.grad.norm().item()
@@ -31,10 +32,15 @@ def main():
         net.eval(),
         eeg,
         noise,
-        steps=c["solver"]["steps"],
+        **grid(c),
         trace=lambda z, t: calls.append(float(t[0])),
     )
-    if len(calls) != 201 or calls[0] != 0 or calls[-1] != 1 or wave.count_nonzero():
+    if (
+        len(calls) != (199 if REFERENCE else 201)
+        or calls[0] != 0
+        or calls[-1] != 1
+        or wave.count_nonzero()
+    ):
         raise RuntimeError("Unexpected initial trajectory or zero-initialized decoder")
     print(
         json.dumps(

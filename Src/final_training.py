@@ -18,22 +18,21 @@ import torch
 from torch.utils.data import DataLoader
 
 from .final import CONFIG_SHA256, FinalFlow, build_model
+from .final_route import EXPERIMENT, ROUTE
 from .runtime import collect_runtime_info, seed_everything
 from .v7_data import INDEX_HASH, check_index, missing
 from .v7_training import Averages, optimizer_for, train_update, write_json
 
-FORMAT = "cinebrain-final-v8"
+FORMAT = "cinebrain-final-" + ROUTE
 GIB = 1024**3
 
 
 def directory(c, name):
     if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", name):
-        raise ValueError("Use a simple V8 run name")
+        raise ValueError("Use a simple formal run name")
     folder = Path(c["output_root"]) / name
-    if any(
-        p.is_symlink() for p in (folder, folder.parent, folder.parent.parent, folder / "latest.pt")
-    ):
-        raise ValueError("Use a separate non-symlink V8 path")
+    if any(p.is_symlink() for p in (folder, *folder.parents, folder / "latest.pt")):
+        raise ValueError("Use a separate non-symlink formal path")
     return folder
 
 
@@ -102,7 +101,7 @@ def preflight(c, folder, device, resume, *, verify_archives=False):
             problems.append("Unexpected partition sizes")
     if resume:
         if not all((folder / k).is_file() for k in ("latest.pt", "config.json", "run.json")):
-            problems.append("Missing V8 resume files")
+            problems.append(f"Missing {ROUTE.upper()} resume files")
     elif folder.exists():
         problems.append("Run already exists")
     parent = folder
@@ -184,14 +183,14 @@ def sync_directory(path):
 
 
 def save_latest(folder, state):
-    """Atomic replacement is restricted to the current V8 run's own latest.pt."""
+    """Atomic replacement is restricted to the current formal run's own latest.pt."""
     if (
         state["format"] != FORMAT
         or state["run_id"] != json.loads((folder / "run.json").read_text())["run_id"]
     ):
         raise ValueError("Wrong run identity")
     # A failed write discards only this staging directory. The last commit survives.
-    with tempfile.TemporaryDirectory(dir=folder, prefix=".v8-") as staging:
+    with tempfile.TemporaryDirectory(dir=folder, prefix=f".{ROUTE}-") as staging:
         pending = Path(staging) / "latest.pt"
         with pending.open("xb") as tmp:
             torch.save(state, tmp)
@@ -242,7 +241,7 @@ def load_state(folder, c, *, complete=False):
         )
         or (complete and state["epoch"] != c["training"]["epochs"])
     ):
-        raise ValueError("Incompatible or incomplete V8 snapshot")
+        raise ValueError("Incompatible or incomplete formal snapshot")
     return state
 
 
@@ -315,7 +314,7 @@ def train(
     ):
         raise ValueError("Unexpected training or validation subjects")
     per_epoch = len(training) // t["batch_size"]
-    if c["experiment_name"] == "cinebrain_final" and (per_epoch != 675 or len(validation) != 5400):
+    if c["experiment_name"] == EXPERIMENT and (per_epoch != 675 or len(validation) != 5400):
         raise ValueError("Formal run requires the complete training and validation partitions")
     if not resume and not prepared:
         folder.mkdir(parents=True, exist_ok=False)

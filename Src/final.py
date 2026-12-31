@@ -1,36 +1,39 @@
-"""Frozen CineBrain V8. Paper-specific choices are isolated from the V7 parity path."""
+"""Frozen CineBrain routes. Paper-specific choices are isolated from the V7 parity path."""
 
 import hashlib
 import json
-from pathlib import Path
 
 import numpy as np
 import torch
 from torch import nn
 
 from .dataset import CineBrainDataset
+from .final_route import CONFIG, CONFIG_SHA256, EXPERIMENT, OUTPUT, REFERENCE, ROUTE
 from .v7_data import check_index, transform
 from .v7_flow import Flow
 from .v7_model import Architecture, NeuroSonicV7
-
-CONFIG = Path(__file__).resolve().parents[1] / "Configs/cinebrain_final.json"
-CONFIG_SHA256 = "6bb9ef8864d32d05c8522b16e35a91fba3a2b24dbd37fac5d3616387d5d5a7ab"
 
 
 def load_final():
     payload = CONFIG.read_bytes()
     if hashlib.sha256(payload).hexdigest() != CONFIG_SHA256:
-        raise ValueError("Frozen V8 configuration was modified")
-    return json.loads(payload)
+        raise ValueError("Frozen configuration was modified")
+    c = json.loads(payload)
+    if (c["experiment_name"], c["output_root"], f"v{c['version']}") != (EXPERIMENT, OUTPUT, ROUTE):
+        raise ValueError("Inconsistent formal route")
+    return c
 
 
 def build_model(c):
     spec = Architecture(**c["model"])
-    if c["residual_norm"] != "layer_norm" or c["dropout"] != dict(
+    norm = "rms_norm" if REFERENCE else "layer_norm"
+    if c["residual_norm"] != norm or c["dropout"] != dict(
         first=spec.depth // 4, stop=3 * (spec.depth // 4), feed_forward=spec.projection_dropout
     ):
         raise ValueError("Inconsistent residual or dropout policy")
     net = NeuroSonicV7(spec)
+    if REFERENCE:
+        return net
     # Eqs. 7–8 explicitly center residual streams. Preserve the learned scale,
     # adaptive shift, Q/K RMSNorm (Eq. 10), decoder and state-dict shapes.
     for block in net.model.blocks:
@@ -39,7 +42,7 @@ def build_model(c):
     return net
 
 
-class FinalFlow(Flow):
+class PaperFlow(Flow):
     """Unit prior, exact Eq. 11 in the open interval, finite endpoint extension."""
 
     def __post_init__(self):
@@ -62,6 +65,9 @@ class FinalFlow(Flow):
         if type(steps) is not int or steps < 1:
             raise ValueError("Expected positive interval count")
         return super().generate(net, eeg, noise, nodes=steps + 1, trace=trace)
+
+
+FinalFlow = Flow if REFERENCE else PaperFlow
 
 
 def audio_gain(audio, d):

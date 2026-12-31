@@ -1,4 +1,4 @@
-"""Evaluate only the final V8 EMA on the complete held-out Cine partition."""
+"""Evaluate only the final EMA on the complete held-out Cine partition."""
 
 import argparse
 import json

@@ -1,5 +1,6 @@
-"""CineBrain V8 scoring. Local metrics remain distinct from verified paper acceptance."""
+"""CineBrain independent scoring. Local metrics remain distinct from verified paper acceptance."""
 
+from contextlib import ExitStack
 import hashlib
 import math
 import os
@@ -13,6 +14,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from .final import CONFIG_SHA256, FinalFlow, build_model, restore_reference
+from .final_route import EXTRA, INCOMPLETE, KIND, grid
 from .final_training import load_state
 from .metrics import log_spectral_distance, spectral_convergence, power_spectral_density
 from .perceptual_metrics import VGGishEvaluator, compute_dnsmos
@@ -121,7 +123,7 @@ def synchronize(device):
 
 
 @torch.no_grad()
-def score(net, data, c, device, encoder, *, warmup=True, samples=None, progress=None):
+def score(net, data, c, device, encoder, *, warmup=True, samples=None, archive=None, progress=None):
     """One ordered matched pass. Brain signals and unit draws are the only generator inputs."""
     if net.training or list(data.subject_ids) != c["dataset"]["test_subjects"] or len(data) == 0:
         raise ValueError("Expected the held-out evaluation dataset and eval mode")
@@ -144,15 +146,25 @@ def score(net, data, c, device, encoder, *, warmup=True, samples=None, progress=
         with torch.autocast(
             device_type=device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"
         ):
-            return flow.generate(net, eeg, noise, steps=c["solver"]["steps"]).float()
+            return flow.generate(net, eeg, noise, **grid(c)).float()
 
     for eeg, ref, gain in DataLoader(
         data, batch_size=ev["batch_size"], shuffle=False, num_workers=0
     ):
         eeg = eeg.to(device)
         noise = torch.randn((len(eeg), c["model"]["audio_length"]), generator=rng).to(device)
+        if archive:
+            for name, tensor in (("reference", ref), ("unit_noise", noise), ("eeg", eeg)):
+                archive[name + ".f32"].write(
+                    tensor.cpu().contiguous().numpy().astype("<f4", copy=False).tobytes()
+                )
         if warmup and not timings:
-            sample(eeg, noise)
+            initial = sample(eeg, noise)
+            if archive:
+                archive["warmup.f32"].write(
+                    initial.cpu().contiguous().numpy().astype("<f4", copy=False).tobytes()
+                )
+            del initial
         synchronize(device)
         start = time.perf_counter()
         wave = sample(eeg, noise)
@@ -182,6 +194,9 @@ def score(net, data, c, device, encoder, *, warmup=True, samples=None, progress=
                     f"Expected four 128-D frames per four-second clip: {embeddings.shape}"
                 )
             features[j].append(embeddings.astype(np.float16))
+            if archive:
+                name = ("reference.f16", "generated.f16")[j]
+                archive[name].write(features[j][-1].astype("<f2", copy=False).tobytes())
             frequencies, psd = power_spectral_density(audio, nperseg=ev["psd_nperseg"])
             density = psd.sum(axis=0, dtype=np.float64)
             densities[j] = density if densities[j] is None else densities[j] + density
@@ -251,7 +266,7 @@ def evaluate(folder, out, c, device, *, progress=None):
     out.mkdir(parents=True, exist_ok=False)
     write_json(out / "config.json", c)
     meta = dict(
-        kind="v8-formal-evaluation",
+        kind=KIND,
         source=source,
         protocol=c["evaluation"],
         config_sha256=CONFIG_SHA256,
@@ -266,10 +281,20 @@ def evaluate(folder, out, c, device, *, progress=None):
     # Store the exact normalized predictions, in report order. No quantization
     # or target-dependent rescaling is introduced into the scoring path.
     audio_path = out / "generated.f32"
-    with audio_path.open("xb") as audio:
-        report = score(net, data, c, device, cpu_encoder(), samples=audio, progress=progress)
-        audio.flush()
-        os.fsync(audio.fileno())
+    with ExitStack() as stack:
+        audio = stack.enter_context(audio_path.open("xb"))
+        archive = {name: stack.enter_context((out / name).open("xb")) for name in EXTRA}
+        report = score(
+            net, data, c, device, cpu_encoder(), samples=audio, archive=archive, progress=progress
+        )
+        for stream in (audio, *archive.values()):
+            stream.flush()
+            os.fsync(stream.fileno())
+    if EXTRA:
+        report["inputs"] = {
+            name: dict(dtype=dtype, shape=shape, sha256=sha256(out / name))
+            for name, (dtype, shape) in EXTRA.items()
+        }
     report["samples"] = dict(
         file=audio_path.name,
         sha256=sha256(audio_path),
@@ -293,7 +318,7 @@ def acceptance(report, c):
     records = report.get("records", [])
     expected = c["evaluation"]
     formal = (
-        report.get("kind") == "v8-formal-evaluation"
+        report.get("kind") == KIND
         and report.get("config_sha256") == CONFIG_SHA256
         and report.get("index_sha256") == INDEX_HASH
         and report.get("subjects") == [6]
@@ -308,7 +333,7 @@ def acceptance(report, c):
     )
     blockers = []
     if not formal:
-        blockers.append("Missing complete V8 final-run evidence")
+        blockers.append(INCOMPLETE)
     if not expected["protocol_matched"]:
         blockers.append(
             "Cine folds, preprocessing, normalization, scorers and aggregation lack matched-protocol confirmation"

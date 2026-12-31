@@ -10,6 +10,7 @@ import re
 import subprocess
 import time
 
+from Src.final_route import OUTPUT, ROUTE
 from Src.final_handoff import atomic, issue, load, require, signal_ready, verify_files
 
 
@@ -55,7 +56,8 @@ def collect(host, permit, destination, inbox, *, wait=False):
         and re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9_-]*", run),
         "Unsafe SSH alias or run",
     )
-    remote = "/workspace/Re-Neurosonic/outputs/cinebrain_final/" + run + "/"
+    require(permit.get("route") == ROUTE, "Wrong formal route")
+    remote = f"/workspace/Re-Neurosonic/{OUTPUT}/{run}/"
 
     def get(name):
         data = subprocess.check_output(
@@ -78,7 +80,8 @@ def collect(host, permit, destination, inbox, *, wait=False):
             time.sleep(30)
     manifest = get("completion.json")
     require(
-        manifest["run"] == run
+        manifest.get("route") == ROUTE
+        and manifest["run"] == run
         and manifest["pod"] == permit["pod"]
         and manifest["evaluation"] == "test_" + permit["id"]
         and manifest["revision"] == permit["revision"],
